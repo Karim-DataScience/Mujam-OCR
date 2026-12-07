@@ -1,4 +1,8 @@
 {
+ "source": "haddadou",
+ "champs": ["numéro_imprimé", "racine", "source_langue", "lecture_probable", "sens", "remarques"],
+ "extraction_native": "haddadou",
+ "index_natif": [179, 193],
  "description": "Recueil de prénoms amazighs (M. A. Haddadou) : entrées numérotées NOM, source, genre, sens ; index en fin de volume (à ignorer)",
  "motifs_fichier": [
   "haddadou",

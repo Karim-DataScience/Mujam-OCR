@@ -12,9 +12,17 @@ import comparer_modeles as C
 class FauxExecuteur(C.Executeur):
     def __init__(self):
         super().__init__(simuler=False)
+        self.charge_api = None            # ce que « l'API de LM Studio » répond sur le modèle chargé (None = rien de chargé / injoignable)
+        self.locaux = [{"modelKey": "google/gemma-4-12b-qat", "type": "llm"}, {"modelKey": "prism-ml/bonsai-27b", "type": "llm"},
+                       {"modelKey": "ornith-1.0-9b", "type": "llm"}]
+        self.delais = []                  # timeout passé à chaque commande
+
+    def lire_charge(self, url, cle):
+        return self.charge_api
 
     def lancer(self, cmd, sortie_fichier=None, timeout=None):
         self.historique.append(cmd)
+        self.delais.append((cmd[1:2], timeout))
         if "--autotest" in cmd:
             sortie = cmd[cmd.index("--sortie") + 1]
             os.makedirs(os.path.join(sortie, "autotest"), exist_ok=True)
@@ -28,7 +36,7 @@ class FauxExecuteur(C.Executeur):
         if cmd[1:2] == ["ps"]:
             return 0, "bonsai-27b gemma-4-12b-qat ornith-1.0-9b"
         if cmd[1:3] == ["ls", "--json"]:
-            return 0, json.dumps([{"modelKey": "google/gemma-4-12b-qat", "type": "llm"}, {"modelKey": "prism-ml/bonsai-27b", "type": "llm"}])
+            return 0, json.dumps(self.locaux)
         return 0, ""
 
     def attendre(self, s):
@@ -100,7 +108,112 @@ class TestComparerModeles(unittest.TestCase):
         rapport = json.load(open(os.path.join(self.tmp, "cmp", "comparaison_modeles.json"), encoding="utf-8"))
         self.assertFalse(rapport["modeles"]["ornith-1.0-9b"]["chargement"]["ok"])
         self.assertTrue(rapport["modeles"]["prism-ml/bonsai-27b"]["chargement"]["ok"])
-        self.assertIn("ÉCHEC", open(os.path.join(self.tmp, "cmp", "comparaison_modeles.md"), encoding="utf-8").read())
+        md = open(os.path.join(self.tmp, "cmp", "comparaison_modeles.md"), encoding="utf-8").read()
+        self.assertIn("ÉCHEC", md)
+        self.assertIn("mémoire insuffisante", md)                                    # la cause de l'échec est dans le rapport, pas seulement « ÉCHEC »
+
+
+class TestChargementRobuste(unittest.TestCase):
+    """Chargement des modèles : nom vérifié, délai réglable, délai dépassé mais modèle chargé, contexte réduit, VRAM."""
+
+    def charger(self, ex, nom="google/gemma-4-12b-qat", delai=900, vram=12.0):
+        return C.charger(ex, "lms", C.lire_modele(nom, 16384), "http://localhost:1234", delai, vram)
+
+    def test_modele_inconnu_echoue_vite_sans_rien_charger_ni_decharger(self):
+        ex = FauxExecuteur()
+        r = self.charger(ex, "Melaraby/modele_qui_n_existe_pas")
+        self.assertFalse(r["ok"])
+        self.assertIn("introuvable parmi les modèles téléchargés", r["message"])
+        self.assertIn("google/gemma-4-12b-qat", r["message"])                   # propose les clés disponibles
+        verbes = [c[1] for c in ex.historique if c[0] == "lms"]
+        self.assertNotIn("load", verbes)
+        self.assertNotIn("unload", verbes)                                      # on ne décharge pas le modèle en cours pour rien
+
+    def test_cle_sans_editeur_trouvee_par_son_nom_court(self):
+        ex = FauxExecuteur()
+        ex.locaux.append({"modelKey": "qwen_vlm_arabic_ocr", "type": "llm"})
+        r = self.charger(ex, "Melaraby/qwen_vlm_arabic_ocr")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["cle"], "qwen_vlm_arabic_ocr")
+
+    def test_delai_de_chargement_reglable(self):
+        ex = FauxExecuteur()
+        self.charger(ex, delai=1800)
+        self.assertEqual([d for v, d in ex.delais if v == ["load"]], [1800])
+
+    def test_delai_depasse_mais_modele_charge_est_accepte_avec_alerte(self):
+        ex = FauxExecuteur()
+        base = ex.lancer
+        ex.lancer = lambda cmd, sortie_fichier=None, timeout=None: (124, "délai dépassé") if cmd[1:2] == ["load"] else base(cmd, sortie_fichier, timeout)
+        ex.charge_api = {"ctx": 16384, "parallel": 1}
+        r = self.charger(ex)
+        self.assertTrue(r["ok"])
+        self.assertTrue(any("a dépassé" in a for a in r["avertissements"]))
+
+    def test_delai_depasse_et_rien_de_charge_est_un_echec_explicite(self):
+        ex = FauxExecuteur()
+        base = ex.lancer
+        ex.lancer = lambda cmd, sortie_fichier=None, timeout=None: (124, "délai dépassé") if cmd[1:2] == ["load"] else base(cmd, sortie_fichier, timeout)
+        r = self.charger(ex)
+        self.assertFalse(r["ok"])
+        self.assertIn("--delai-chargement", r["message"])
+
+    def test_contexte_reduit_et_parallelisme_signales(self):
+        ex = FauxExecuteur()
+        ex.charge_api = {"ctx": 8192, "parallel": 4}
+        r = self.charger(ex)
+        self.assertTrue(r["ok"])
+        texte = " ".join(r["avertissements"])
+        self.assertIn("8192 < 16384", texte)
+        self.assertIn("simultanées chargées : 4", texte)
+
+    def test_modele_trop_gros_pour_la_vram_est_signale(self):
+        ex = FauxExecuteur()
+        ex.locaux = [{"modelKey": "google/gemma-4-12b", "type": "llm", "sizeBytes": 12844837966}]
+        r = self.charger(ex, "google/gemma-4-12b")
+        self.assertTrue(r["ok"])
+        self.assertTrue(any("12.8 Go pour 12 Go de VRAM" in a for a in r["avertissements"]))
+        ex2 = FauxExecuteur()
+        ex2.locaux = [{"modelKey": "qwen/qwen3-vl-2b", "type": "llm", "sizeBytes": 1926983153}]
+        self.assertEqual(self.charger(ex2, "qwen/qwen3-vl-2b")["avertissements"], [])
+
+    def test_lister(self):
+        import contextlib
+        import io
+        ex = FauxExecuteur()
+        ex.locaux = [{"modelKey": "qwen_vlm_arabic_ocr", "type": "llm", "sizeBytes": 8890611936},
+                     {"modelKey": "google/gemma-4-12b", "type": "llm", "sizeBytes": 12844837966}]
+        tampon = io.StringIO()
+        with contextlib.redirect_stdout(tampon):
+            code = C.main(["--lister", "--lms", "lms"], ex)
+        self.assertEqual(code, 0)
+        sortie = tampon.getvalue()
+        self.assertRegex(sortie, r"qwen_vlm_arabic_ocr\s+llm\s+8\.9G\s+oui")
+        self.assertRegex(sortie, r"google/gemma-4-12b\s+llm\s+12\.8G\s+NON")
+
+    def test_options_par_defaut(self):
+        a = C.creer_parser().parse_args([])
+        self.assertEqual((a.delai_chargement, a.vram_go, a.lister), (900, 12.0, False))
+
+    def test_executeur_reel_code_sortie_et_delai(self):
+        import sys
+        ex = C.Executeur()
+        code, out = ex.lancer([sys.executable, "-c", "print('bonjour')"], timeout=30)
+        self.assertEqual((code, out.strip()), (0, "bonjour"))
+        code, out = ex.lancer([sys.executable, "-c", "import time; time.sleep(30)"], timeout=1)
+        self.assertEqual((code, out), (124, "délai dépassé"))
+        self.assertEqual(ex.lancer(["commande_qui_n_existe_pas_xyz"])[0], 127)
+
+    def test_executeur_reel_affiche_la_progression_des_longues_attentes(self):
+        import contextlib
+        import io
+        import sys
+        ex = C.Executeur()
+        tampon = io.StringIO()
+        with mock.patch.object(C.subprocess, "Popen", wraps=C.subprocess.Popen) as popen, contextlib.redirect_stdout(tampon):
+            code, _ = ex.lancer([sys.executable, "-c", "print(1)"], timeout=60)      # attente > 20 s : lecture par pas de 15 s
+        self.assertEqual(code, 0)
+        self.assertTrue(popen.called)
 
 
 class TestTrouverPdf(unittest.TestCase):

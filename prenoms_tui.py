@@ -539,7 +539,7 @@ class PrenomsApp(App):
         def travail() -> None:
             try:
                 rows, infos, avert = X.run_pipeline(cfg)
-                ch = X.exporter(rows, infos, cfg.sortie)
+                ch = X.exporter_tout(rows, infos, cfg)
                 X.evenement("export", intermediaire=False, lignes=len(rows), **ch)
                 X.log(f"export : {len(rows)} lignes -> " + " | ".join(ch.values()))
                 self.vers_ui(self.notify, f"Export : {len(rows)} lignes → {ch.get('csv')}")
@@ -609,7 +609,7 @@ class PrenomsApp(App):
             if cfg.fatal and not rows:
                 issue = ("erreur", cfg.fatal)
             else:
-                ch = X.exporter(rows, infos, cfg.sortie)
+                ch = X.exporter_tout(rows, infos, cfg)
                 X.evenement("export", intermediaire=False, lignes=len(rows), **ch)
                 X.resume(rows, infos, avert)
                 if cfg.ancien:

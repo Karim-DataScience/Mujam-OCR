@@ -1,4 +1,6 @@
 {
+ "source": "hareeri",
+ "champs": ["rubrique", "mentions_coran", "référence"],
  "description": "Dictionary of Islamic Names (Hafiz Shaukat Ali Hareeri) : noms d'Allah puis prénoms masculins / féminins, arabe entre parenthèses",
  "motifs_fichier": [
   "islamic-names-dictionary",

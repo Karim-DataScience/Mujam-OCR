@@ -1,4 +1,6 @@
 {
+ "source": "penoncourt",
+ "champs": ["exemples", "forme_féminine", "mixte"],
  "description": "Le dictionnaire des prénoms (arabes) : entrées Nom (arabe) : définition, sections Masculin / Féminin par lettre",
  "motifs_fichier": [
   "peno"

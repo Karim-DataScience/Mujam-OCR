@@ -19,8 +19,12 @@ class Base(unittest.TestCase):
         for nom in (ABDUR, "dictionaryofmusl0000haki_1.pdf", "TREASURY OF MUSLIM NAMES.pdf", "IslamicNamesByShaykhImaranAshrafUsmani.pdf"):
             open(os.path.join(self.tmp, nom), "wb").close()
         os.chdir(self.tmp)
+        # isolation : pdfs_du_dossier() cherche aussi à côté du script ; si de vrais PDF sont à la racine du projet, ils fausseraient ces tests
+        self._fichier = mock.patch.object(X, "__file__", os.path.join(self.tmp, "extraire_prenoms_llm.py"))
+        self._fichier.start()
 
     def tearDown(self):
+        self._fichier.stop()
         os.chdir(self.ancien)
         X.reinitialiser_profil()
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -35,8 +39,33 @@ class TestTrouverPdf(Base):
         self.assertEqual(os.path.basename(X.trouver_pdf("", "hakim_dictionary_of_muslim_names")), "dictionaryofmusl0000haki_1.pdf")
         self.assertEqual(os.path.basename(X.trouver_pdf("", "treasury_of_muslim_names")), "TREASURY OF MUSLIM NAMES.pdf")
 
-    def test_fichier_existant_prioritaire(self):
-        self.assertEqual(X.trouver_pdf("TREASURY OF MUSLIM NAMES.pdf", "abdur_rahman_dictionary_of_muslim_names"), "TREASURY OF MUSLIM NAMES.pdf")
+    def test_profil_explicite_remplace_le_pdf_d_un_autre_livre(self):
+        """Cas réel (18 nov. 2026) : prenoms_config.json mémorisait TREASURY ; `--profil abdur_rahman…` a utilisé ce PDF-là : 155 blocs « non lus »."""
+        r = X.trouver_pdf("TREASURY OF MUSLIM NAMES.pdf", "abdur_rahman_dictionary_of_muslim_names")
+        self.assertEqual(os.path.basename(r), ABDUR)
+
+    def test_pdf_conforme_au_profil_conserve(self):
+        self.assertEqual(X.trouver_pdf(ABDUR, "abdur_rahman_dictionary_of_muslim_names"), ABDUR)
+
+    def test_sans_profil_un_fichier_existant_est_conserve(self):
+        self.assertEqual(X.trouver_pdf("TREASURY OF MUSLIM NAMES.pdf"), "TREASURY OF MUSLIM NAMES.pdf")
+
+    def test_incoherence_sans_candidat_avertit_et_garde_le_fichier(self):
+        with mock.patch.object(X, "log") as lg:
+            r = X.trouver_pdf("TREASURY OF MUSLIM NAMES.pdf", "haddadou_prenoms_amazighs")            # aucun PDF Haddadou dans le dossier
+        self.assertEqual(r, "TREASURY OF MUSLIM NAMES.pdf")
+        self.assertTrue(any("ne ressemble pas au profil" in c.args[0] for c in lg.call_args_list))
+
+    def test_cfg_avec_profil_applique_la_meme_regle_que_la_ligne_de_commande(self):
+        """La TUI passe par cfg_avec_profil : son champ PDF (ancien livre) ne doit pas l'emporter sur le profil choisi."""
+        a = X.valeurs_effectives(os.path.join(tempfile.gettempdir(), "prenoms_aucune_config.json"))
+        a.update({"pdf": "TREASURY OF MUSLIM NAMES.pdf", "profil": "abdur_rahman_dictionary_of_muslim_names", "sortie": os.path.join(self.tmp, "s")})
+        import argparse
+        cfg, profil = X.cfg_avec_profil(argparse.Namespace(**a), [])
+        self.assertEqual(os.path.basename(cfg.pdf), ABDUR)
+        a.update({"pdf": "TREASURY OF MUSLIM NAMES.pdf", "profil": ""})                                  # profil non explicite : détecté d'après le PDF, inchangé
+        cfg, profil = X.cfg_avec_profil(argparse.Namespace(**a), [])
+        self.assertEqual((os.path.basename(cfg.pdf), profil["nom"]), ("TREASURY OF MUSLIM NAMES.pdf", "treasury_of_muslim_names"))
 
     def test_plusieurs_pdf_pour_un_profil_ne_choisit_pas(self):
         open(os.path.join(self.tmp, "abdur-autre-edition.pdf"), "wb").close()

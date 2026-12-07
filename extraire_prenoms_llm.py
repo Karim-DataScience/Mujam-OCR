@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 from PIL import Image
 
-VERSION = "5.7.0"
+VERSION = "5.9.2"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -379,6 +379,7 @@ class Config:
     profil_nom: str = ""           # profil de document appliqué (renseigné par cfg_avec_profil)
     export_tous: int = 10          # export intermédiaire tous les N pages terminées (0 = seulement à la fin)
     sans_llm: bool = False         # --export : reconstruit les fichiers depuis le cache, sans contacter LM Studio
+    format_sortie: str = "les-deux"   # "unifie" (schéma v2 : prenoms_<source>.*), "historique" (15 colonnes : prenoms_arabes.*) ou "les-deux"
     cle_api: str = ""
     interrompu: bool = False       # résultats d'exécution (lus par main)
     fatal: str = ""
@@ -551,10 +552,31 @@ def pdfs_du_dossier() -> list[str]:
     return trouves
 
 
+def pdf_pour_profil(chemin: str, profil: dict | None) -> str:
+    """Profil CHOISI explicitement : le PDF doit être celui du profil. Si le fichier donné (ex. mémorisé dans prenoms_config.json par une session précédente)
+    ne correspond pas aux motifs du profil, on prend LE PDF du dossier qui y correspond (avertissement) ; sinon on garde le chemin et on avertit."""
+    motifs = (profil or {}).get("motifs_fichier") or []
+    if not motifs or (chemin and any(re.search(m, os.path.basename(chemin), re.I) for m in motifs)):
+        return chemin
+    lies = [f for f in pdfs_du_dossier() if any(re.search(m, os.path.basename(f), re.I) for m in motifs)]
+    if len(lies) == 1:
+        log(f"le PDF « {chemin} » ne correspond pas au profil « {profil['nom']} » : utilisation de « {lies[0]} »", "WARN")
+        return lies[0]
+    log(f"ATTENTION : le PDF « {chemin} » ne ressemble pas au profil « {profil['nom']} » (noms attendus : {', '.join(motifs)}) ; "
+        + ("plusieurs PDF du dossier correspondent : précise le fichier." if lies else "aucun PDF du dossier ne correspond : vérifie le fichier ou le profil."), "WARN")
+    return chemin
+
+
 def trouver_pdf(chemin: str, profil: str = "") -> str:
     """Le PDF donné n'existe pas : (1) avec --profil, on prend LE PDF du dossier dont le nom correspond au profil ; (2) sinon on cherche un
     PDF dans le dossier courant puis dans celui du script, en préférant un nom contenant « prenom » ou « livre »."""
     if chemin and os.path.isfile(chemin):
+        if profil:                                                    # --profil explicite : le PDF mémorisé en configuration ne doit pas lui être substitué
+            import profils as PR
+            try:
+                return pdf_pour_profil(chemin, PR.charger(profil))
+            except ValueError:
+                pass
         return chemin
     trouves = pdfs_du_dossier()
     if profil:
@@ -1189,7 +1211,11 @@ def _ressemble_a_page(o, texte_a_cle_page: bool) -> bool:
 
 def meilleur_json(texte: str):
     """Dernier objet JSON du texte qui ressemble à une page d'entrées."""
-    for essai in (texte, re.sub(r",(\s*[}\]])", r"\1", texte)):      # 2e passe : virgules finales tolérées
+    sans_virgules = re.sub(r",(\s*[}\]])", r"\1", texte)
+    # 3e passe : l'objet d'un prénom coupé en deux, `{"genre":…,"orthographes":[…]},{""arabe":"…"}` (guillemet doublé, observé sur Abdur Rahman p92 et p132, identique
+    # aux 3 essais) : un objet qui COMMENCE par la clé « arabe » n'existe pas dans le schéma, on le recolle à l'objet précédent
+    recolle = re.sub(r'\]\s*\}\s*,\s*\{\s*"{1,2}(arabe)"\s*:', r'],"\1":', sans_virgules)
+    for essai in (texte, sans_virgules, recolle):                       # 2e passe : virgules finales tolérées
         a_cle = bool(re.search(r'"(?:entrees|entries|entrées)"', essai))
         trouve = [o for o in _objets_json(essai) if _ressemble_a_page(o, a_cle)]
         if trouve:
@@ -2090,7 +2116,8 @@ def exploser(entrees: list[dict]) -> list[dict]:
                        "thème": theme, "sous_thème": sous,
                        "page_imprimée": e["page"] - PAGE_OFFSET, "page_pdf": e["page"],
                        "id_entrée": e["id"],
-                       "mixte": "oui" if re.search(r"\(mixte\)", e["description"][:120], re.I) else ""}
+                       "mixte": "oui" if re.search(r"\(mixte\)", e["description"][:120], re.I) else "",
+                       "_extra": e.get("extra") or {}}
                 row["à_vérifier"] = "; ".join(drapeaux(row, e, b))
                 rows.append(row)
     return rows
@@ -2172,6 +2199,106 @@ def exporter(rows: list[dict], infos_pages: list[dict], dossier: str, nom: str =
     chemins["xlsx"] = os.path.join(dossier, nom + ".xlsx")
     wb.save(chemins["xlsx"])
     return chemins
+
+
+def contexte_export(cfg: "Config", profil: dict) -> dict:
+    """Contexte facultatif du schéma v2 : carte page -> rubrique (titres courants du PDF) et index du livre (contrôle indépendant du modèle)."""
+    ctx: dict = {}
+    champs = {c if isinstance(c, str) else c.get("nom") for c in profil.get("champs") or []}
+    try:
+        if "rubrique" in champs:
+            chemin = os.path.join(cfg.sortie, "rubriques.json")
+            if os.path.isfile(chemin):
+                with open(chemin, encoding="utf-8") as f:
+                    ctx["rubriques"] = {int(k): v for k, v in json.load(f).items()}
+            elif cfg.pdf and os.path.isfile(cfg.pdf):
+                import rubriques as RB
+                carte = RB.construire(cfg.pdf, int((profil.get("pages") or {}).get("debut", 1)), 10 ** 6)
+                if carte:
+                    ctx["rubriques"] = carte
+                    ecrire_atomique(chemin, json.dumps(carte, ensure_ascii=False, indent=1))
+        import schema_sortie as SS
+        idx = os.path.join(cfg.sortie, f"index_{SS.source_id(profil)}.json")
+        if os.path.isfile(idx):
+            import controle_index as CI
+            ctx["index"] = CI.charger(idx)
+    except Exception as e:                                       # le contexte est facultatif : jamais bloquant pour l'export
+        log(f"contexte d'export (rubriques / index) ignoré : {e}", "WARN")
+    return ctx
+
+
+def exporter_tout(rows: list[dict], infos_pages: list[dict], cfg: "Config") -> dict:
+    """Export selon cfg.format_sortie : historique (prenoms_arabes.*, 15 colonnes), unifié (prenoms_<source>.*, schéma v2) ou les deux."""
+    fmt = getattr(cfg, "format_sortie", "les-deux")
+    ch: dict = {}
+    if fmt in ("historique", "les-deux"):
+        ch.update(exporter(rows, infos_pages, cfg.sortie))
+    if fmt in ("unifie", "les-deux"):
+        try:
+            import schema_sortie as SS
+            profil = PROFIL_COURANT
+            if profil is None:
+                import profils as PR
+                profil = PR.charger(PROFIL_HISTORIQUE)
+            v2 = SS.ecrire_sorties(rows, infos_pages, cfg.sortie, profil, contexte_export(cfg, profil), INFO_FLAGS)
+            ch.update(v2)
+            for k, k2 in (("csv", "csv_v2"), ("json", "json_v2"), ("xlsx", "xlsx_v2")):
+                if k not in ch and k2 in v2:
+                    ch[k] = v2[k2]                                 # --format-sortie unifie : les anciens appelants lisent « csv »
+        except Exception as e:
+            log(f"export unifié impossible ({type(e).__name__} : {e}) ; l'export historique reste valable", "WARN")
+    return ch
+
+
+def construire_index_cmd(cfg: "Config", profil: dict | None) -> int:
+    """--construire-index : lit l'index imprimé du livre (OCR Tesseract, sans modèle) -> <sortie>/index_<source>.json, utilisé à l'export
+    pour remplir dans_index / pages_index. Plages d'index (pages PDF) déclarées dans le profil : "index": {"fr": [debut, fin]}."""
+    import controle_index as CI
+    import lecture_hybride as LH
+    import schema_sortie as SS
+    plages = (profil or {}).get("index")
+    if not plages:
+        log("Ce profil ne déclare pas d'index à lire (clé « index » absente de profils/<nom>.json).", "ERROR")
+        return 2
+    cmd = cfg.tesseract or shutil.which("tesseract") or next((c for c in LH.CHEMINS_WINDOWS if os.path.exists(c)), "")
+    if not cmd:
+        log("Tesseract est introuvable : installe-le (avec la langue française) ou donne --tesseract.", "ERROR")
+        return 2
+    sortie = os.path.join(cfg.sortie, f"index_{SS.source_id(profil)}.json")
+    log(f"lecture de l'index imprimé (pages PDF {plages}) -> {sortie} ; compte quelques secondes par page")
+    idx = CI.construire(cfg.pdf, plages, sortie, tesseract=cmd, tessdata=cfg.tessdata,
+                        progres=lambda c, p: log(f"index {c} : page PDF {p}") if p % 10 == 0 else None)
+    log(f"index lu : {len(idx.fr)} clés latines, {len(idx.ar)} clés arabes. Relance l'export pour remplir dans_index / pages_index.")
+    return 0
+
+
+def extraction_native_cmd(cfg: "Config", profil: dict | None) -> int:
+    """--extraction-native : lit la couche de texte du PDF SANS modèle (profils qui le déclarent : "extraction_native") et exporte
+    comme une extraction normale (historique + schéma v2). Écrit aussi extraction_native_stats.json (numéros absents, recoupement avec l'index)."""
+    import extraction_native as EN
+    mode = (profil or {}).get("extraction_native")
+    if mode != "haddadou":
+        log("Ce profil ne déclare pas d'extraction native (clé « extraction_native » : seul « haddadou » existe pour l'instant).", "ERROR")
+        return 2
+    pages = (profil.get("pages") or {})
+    fin = int(pages.get("fin") or 0)
+    try:
+        rows, st = EN.extraire_haddadou(cfg.pdf, int(pages.get("debut", 1)), fin if fin > 0 else 10 ** 6,
+                                        tuple(profil["index_natif"]) if profil.get("index_natif") else None,
+                                        int(profil.get("decalage_page_imprimee", 1)))
+    except (ValueError, OSError) as e:
+        log(f"extraction native impossible : {e}", "ERROR")
+        return 2
+    infos = [{"page_pdf": p, "page_imprimée": p - int(profil.get("decalage_page_imprimee", 1)), "statut": "natif",
+              "entrées": len({r["id_entrée"] for r in rows if r["page_pdf"] == p}), "lignes": sum(1 for r in rows if r["page_pdf"] == p)}
+             for p in sorted({r["page_pdf"] for r in rows})]
+    os.makedirs(cfg.sortie, exist_ok=True)
+    ecrire_atomique(os.path.join(cfg.sortie, "extraction_native_stats.json"), json.dumps(st, ensure_ascii=False, indent=1))
+    ch = exporter_tout(rows, infos, cfg)
+    log(f"extraction native : {st['entrées']} entrées, {len(rows)} lignes ; numéros absents du livre : {st['numéros_absents']} ; "
+        f"entrées sans genre imprimé : {st['sans_genre']} ; recoupement avec l'index : voir extraction_native_stats.json")
+    log("Fichiers : " + " | ".join(ch.values()))
+    return 0
 
 
 def norm(s: str) -> str:
@@ -2334,7 +2461,7 @@ def _run_pipeline(cfg: Config, controle: Controle | None = None):
         def apres_page(n: int) -> None:
             if cfg.export_tous and n % cfg.export_tous == 0:
                 r, i, _ = construire(cfg, resultats, {}, False)
-                ch = exporter(r, i, cfg.sortie)
+                ch = exporter_tout(r, i, cfg)
                 log(f"export intermédiaire : {len(r)} lignes -> {ch.get('csv')}")
                 evenement("export", intermediaire=True, lignes=len(r), **ch)
 
@@ -2819,12 +2946,28 @@ def lignes_numerotees(texte: str) -> dict[int, str]:
     return out
 
 
+def pdf_correspond_au_cache(doc, page: int, d: dict) -> bool | None:
+    """Le texte intégré de la page du PDF contient-il les noms latins du cache ? True / False ; None si on ne peut pas juger (pas de texte intégré, trop peu
+    de noms). Mesuré (nov. 2026) : bon PDF -> 142/142 pages à ≥ 0,3 (Abdur Rahman, moyenne 0,98) et 137/139 (Treasury, 0,75) ; mauvais PDF -> 0 page à ≥ 0,3."""
+    def norm(x: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", x.lower())
+    try:
+        texte = norm(doc[page - 1].get_text())
+    except Exception:                                                # noqa: BLE001
+        return None
+    noms = [norm((e["prenoms"][0].get("orthographes") or [""])[0]) for e in d.get("entrees", []) if e.get("prenoms")]
+    noms = [n for n in noms if len(n) >= 3]
+    if len(texte) < 80 or len(noms) < 3:
+        return None
+    return sum(1 for n in noms if n in texte) / len(noms) >= 0.3
+
+
 def completer_arabe(cfg: Config, ignorer_marques: bool = True) -> dict:
     """Deuxième passe arabe sur le cache (voir l'en-tête de section). Pages lues par le seul modèle de vision (pas « hybride » / « local »),
     ayant au moins un bloc sans arabe. Écrit dans le cache : `passe_arabe` (adoptions) et `propositions_arabe` (lectures refusées)."""
     if VA is None:
         raise ErreurFatale("verif_arabe.py introuvable : la deuxième passe arabe a besoin du vérificateur.")
-    stats = {"pages": 0, "blocs_vides": 0, "adoptes": 0, "refuses": 0, "non_lus": 0, "pages_douteuses": 0, "requetes": 0, "duree_s": 0.0}
+    stats = {"pages": 0, "blocs_vides": 0, "adoptes": 0, "refuses": 0, "non_lus": 0, "pages_douteuses": 0, "requetes": 0, "duree_s": 0.0, "pages_pdf_different": 0}
     if not ARABE_ATTENDU:
         log("profil sans écriture arabe attendue (\"arabe_attendu\": false) : rien à compléter.")
         return stats
@@ -2851,6 +2994,33 @@ def completer_arabe(cfg: Config, ignorer_marques: bool = True) -> dict:
     log(f"deuxième passe arabe : {sum(len(v) for *_, v in a_faire)} bloc(s) sans arabe sur {len(a_faire)} page(s) du cache ({n_cache} page(s) en cache sur {len(cfg.pages)} demandée(s)).")
     if not a_faire:
         return stats
+    # le PDF est-il bien celui du cache ? (cas réel : un PDF mémorisé en configuration, celui d'un AUTRE livre, avait été utilisé -> 155 blocs « non lus »)
+    doc_pdf = None
+    try:
+        import fitz
+        doc_pdf = fitz.open(cfg.pdf)
+    except Exception:                                                # noqa: BLE001 : fichier illisible -> pas de contrôle (l'erreur viendra de preparer_image)
+        doc_pdf = None
+    if doc_pdf is not None:
+        verdicts = {p: pdf_correspond_au_cache(doc_pdf, p, d) for p, d, _b, _v in a_faire}
+        n_faux, n_jugees = sum(1 for v in verdicts.values() if v is False), sum(1 for v in verdicts.values() if v is not None)
+        if n_faux and n_faux >= 0.5 * max(1, n_jugees):
+            stats["pdf_different"] = True
+            doc_pdf.close()
+            log(f"✘ le PDF « {cfg.pdf} » ne correspond pas au cache : les noms du cache sont absents du texte de ses pages ({n_faux} page(s) sur {n_jugees} contrôlée(s)). "
+                "Utilise le PDF du livre qui a produit ce cache (ou --profil avec le bon profil) ; rien n'a été modifié.", "ERROR")
+            return stats
+        a_faire_ok = []
+        for t in a_faire:
+            if verdicts.get(t[0]) is False:
+                stats["pages_pdf_different"] += 1
+                log(f"  p{t[0]:03d} ignorée : le texte du PDF ne contient pas les noms de cette page du cache", "WARN")
+            else:
+                a_faire_ok.append(t)
+        a_faire = a_faire_ok
+        doc_pdf.close()
+        if not a_faire:
+            return stats
     info = resoudre_modele(cfg)
     afficher_info(info, cfg)
     etat = Etat(cfg, info, None)
@@ -2931,6 +3101,10 @@ def completer_arabe(cfg: Config, ignorer_marques: bool = True) -> dict:
             ecrire_atomique(chemin_cache(cfg, p, 1), json.dumps(d, ensure_ascii=False, indent=1))
         evenement("passe_arabe", chunk=ident, cibles=len(vides), adoptes=len(adoptes), refuses=len(refuses), ancrages=ancrages, accords=accords)
         log(f"  {ident} : {len(vides)} bloc(s) sans arabe, {len(adoptes)} adopté(s), {len(refuses)} refusé(s)")
+    if stats["requetes"] >= 2 and stats["adoptes"] + stats["refuses"] == 0 and stats["non_lus"] >= 0.9 * stats["blocs_vides"]:
+        stats["aucune_lecture"] = True
+        log(f"✘ aucune lecture exploitable sur {stats['pages']} page(s) : le PDF « {cfg.pdf} » est probablement différent de celui du cache "
+            "(ou le modèle ne répond pas au format attendu) ; vérifie le PDF et le profil, puis consulte le journal.", "ERROR")
     if revue:
         import csv
         chemin = os.path.join(cfg.sortie, "passe_arabe.csv")
@@ -2969,6 +3143,82 @@ def passe_arabe_auto(cfg: Config, resultats: dict) -> dict:
             if d is not None:
                 resultats[ch] = d
     return st
+
+
+def controle_pdf(cfg: Config) -> list[dict]:
+    """Compare le cache au TEXTE INTÉGRÉ du PDF (quand il en a un : Abdur Rahman, Treasury…). Par page : `precision` = part des noms du cache retrouvés dans le texte ;
+    `couverture` = part du texte de la page expliquée par le cache (noms + descriptions). Mesuré (nov. 2026) : Abdur Rahman médiane 0,91 (minimum 0,78), Treasury
+    médiane 0,88 ; une page à 0,04 = demi-page manquante (page de droite d'un double page). Verdicts : « ok », « à vérifier » (couverture < 0,7), « contenu manquant »
+    (couverture < 0,5), « noms non retrouvés » (précision < 0,3 : à regarder ; souvent une couche OCR mal structurée, ex. Treasury p25 et p37 ; si c'est le cas de plus de la moitié
+    des pages, c'est le mauvais PDF), « absente du cache », « aucune entrée » (introduction, annexes ?), « non évaluable »."""
+    import fitz
+
+    def norm(x: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", x.lower())
+    doc = fitz.open(cfg.pdf)
+    res = []
+    for p in cfg.pages:
+        if p > len(doc):
+            continue
+        texte = norm(doc[p - 1].get_text())
+        d, _ = lire_cache(cfg, p, 1, tolerer=True)
+        ligne = {"page": p, "entrees": 0, "precision": None, "couverture": None, "statut_cache": (d or {}).get("statut", ""), "verdict": ""}
+        if len(texte) < 300:                                          # page sans texte intégré (scan, page blanche, couverture)
+            ligne["verdict"] = "non évaluable"
+        elif d is None:
+            ligne["verdict"] = "absente du cache"
+        elif d.get("blanche"):
+            ligne["verdict"] = "non évaluable"
+        elif not d.get("entrees"):
+            ligne["verdict"] = "aucune entrée"
+        else:
+            noms = [norm((e["prenoms"][0].get("orthographes") or [""])[0]) for e in d["entrees"] if e.get("prenoms")]
+            noms_ok = [n for n in noms if len(n) >= 3]
+            couvert = sum(len(norm(" ".join(b.get("orthographes", [])[:1]))) for e in d["entrees"] for b in e["prenoms"]) + sum(len(norm(e.get("description", ""))) for e in d["entrees"])
+            ligne["entrees"] = len(d["entrees"])
+            ligne["couverture"] = round(couvert / len(texte), 2)
+            if len(noms_ok) >= 3:
+                ligne["precision"] = round(sum(1 for n in noms_ok if n in texte) / len(noms_ok), 2)
+            if ligne["precision"] is not None and ligne["precision"] < 0.3:
+                ligne["verdict"] = "noms non retrouvés"
+            elif ligne["couverture"] < 0.5:
+                ligne["verdict"] = "contenu manquant"
+            elif ligne["couverture"] < 0.7:
+                ligne["verdict"] = "à vérifier"
+            else:
+                ligne["verdict"] = "ok"
+        res.append(ligne)
+    doc.close()
+    return res
+
+
+def ecrire_controle_pdf(cfg: Config, lignes: list[dict]) -> str:
+    import csv
+    chemin = os.path.join(cfg.sortie, "controle_pdf.csv")
+    os.makedirs(cfg.sortie, exist_ok=True)
+    with open(chemin, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["page", "entrees", "precision", "couverture", "statut_cache", "verdict"], delimiter=";")
+        w.writeheader()
+        w.writerows(lignes)
+    return chemin
+
+
+def afficher_controle_pdf(cfg: Config) -> int:
+    lignes = controle_pdf(cfg)
+    chemin = ecrire_controle_pdf(cfg, lignes)
+    compte = collections.Counter(l["verdict"] for l in lignes)
+    log(f"CONTRÔLE PDF ({os.path.basename(cfg.pdf)}) : " + ", ".join(f"{v} {n}" for v, n in sorted(compte.items(), key=lambda kv: -kv[1])))
+    for v in ("contenu manquant", "absente du cache", "noms non retrouvés", "à vérifier", "aucune entrée"):
+        pages = [l["page"] for l in lignes if l["verdict"] == v]
+        if pages:
+            log(f"  {v} : pages {','.join(map(str, pages))}" + ("  (introduction / annexes ? à regarder, pas forcément à refaire)" if v == "aucune entrée" else ""))
+    a_refaire = [l["page"] for l in lignes if l["verdict"] in ("contenu manquant", "absente du cache")]
+    if a_refaire:
+        log(f"  -> à refaire : --pages {','.join(map(str, a_refaire))} --refaire (ou TUI, onglet Pages : « Cocher à refaire »)")
+    if compte.get("noms non retrouvés", 0) >= 0.5 * max(1, len(lignes)):
+        log("✘ plus de la moitié des pages ne correspondent pas au texte du PDF : ce n'est probablement pas le PDF qui a produit ce cache.", "ERROR")
+    log(f"détail : {chemin}")
+    return 0
 
 
 # ============================================================================
@@ -3308,21 +3558,23 @@ def completer_pages(cfg: Config) -> list[int]:
 # ============================================================================
 
 PROFIL_HISTORIQUE = "geoffroy_livre_des_prenoms_arabes"
+PROFIL_COURANT: dict | None = None   # profil appliqué (schéma de sortie v2 : source et colonnes propres au document) ; None = Livre des prénoms arabes
 ARABE_ATTENDU = True            # le document donne l'écriture arabe de chaque nom (profil : "arabe_attendu": false pour le désactiver)
 
 
 def reinitialiser_profil() -> None:
     """Remet les réglages globaux propres à un document à leurs valeurs historiques (Livre des prénoms arabes)."""
-    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU
-    PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU = PAGE_OFFSET_DEFAUT, True, EXEMPLE_DESC_DEFAUT, True
+    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, PROFIL_COURANT
+    PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, PROFIL_COURANT = PAGE_OFFSET_DEFAUT, True, EXEMPLE_DESC_DEFAUT, True, None
 
 
 def appliquer_profil(profil: dict, a, args: list[str]) -> None:
     """Applique un profil (profils/*.json) : décalage de pagination, thèmes, exemple du prompt, et, SI L'UTILISATEUR NE LES A PAS DONNÉS, pages, méthode et dossier de sortie.
     Le prompt du profil est posé par main() après construire_cfg (cfg.prompt)."""
     import profils as PR
-    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU
+    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, PROFIL_COURANT
     reinitialiser_profil()
+    PROFIL_COURANT = profil
     ARABE_ATTENDU = bool(profil.get("arabe_attendu", True))                                     # sinon un profil sans « exemple » hériterait de celui d'avant (TUI : on change de document sans relancer)
     PAGE_OFFSET = int(profil.get("decalage_page_imprimee", PAGE_OFFSET))
     THEMES_ACTIFS = bool(profil.get("themes", False))
@@ -3367,7 +3619,7 @@ def choisir_profil(a, args: list[str]) -> dict | None:
         p = PR.detecter(a.pdf)
         if p:
             return p
-        if os.path.isfile(a.pdf) and (a.autotest or a.relire_arabe or a.completer_arabe or a.relire_tetes or a.relire_corps or a.completer_pages or a.exporter_problemes or not a.export):
+        if os.path.isfile(a.pdf) and (a.autotest or a.relire_arabe or a.completer_arabe or a.relire_tetes or a.relire_corps or a.completer_pages or a.exporter_problemes or a.controle_pdf or not a.export):
             log(f"aucun profil ne correspond à « {os.path.basename(a.pdf)} » : profil « generique » (le modèle lit chaque page entière). "
                 "Crée profils/mon_document.json (voir profils/generique.json) et choisis-le avec --profil.", "WARN")
             return PR.charger(PR.PROFIL_GENERIQUE)
@@ -3401,6 +3653,8 @@ def cfg_avec_profil(a, args: list[str]) -> tuple[Config, dict | None]:
         appliquer_profil(profil, a, args)
     else:
         reinitialiser_profil()
+    if profil and (getattr(a, "profil", "") or "").strip():          # profil choisi explicitement (CLI ou TUI) : son PDF prime sur celui de la configuration
+        a.pdf = pdf_pour_profil(a.pdf, profil)
     cfg = construire_cfg(a)
     if profil:
         prompt_profil = PR.prompt_de(profil)
@@ -3501,6 +3755,8 @@ def creer_parser() -> argparse.ArgumentParser:
     ap.add_argument("--completer-arabe", action="store_true", dest="completer_arabe",
                     help="deuxième passe : redemande au modèle (sans réflexion, liste numérotée des noms) l'arabe des blocs restés vides, ne retient que les lectures "
                          "cohérentes avec la translittération (cache existant, profils « modèle de vision seul »), puis ré-exporte")
+    ap.add_argument("--controle-pdf", action="store_true", dest="controle_pdf",
+                    help="compare le cache au texte intégré du PDF (sans LM Studio) : pages absentes, à moitié extraites, ou qui ne correspondent pas au PDF -> controle_pdf.csv")
     ap.add_argument("--sans-passe-arabe", action="store_false", dest="passe_arabe_auto",
                     help="ne lance PAS automatiquement la deuxième passe arabe à la fin d'une extraction (elle reste disponible avec --completer-arabe)")
     ap.add_argument("--seuil-passe2", type=float, default=0.2, dest="seuil_passe2",
@@ -3521,6 +3777,14 @@ def creer_parser() -> argparse.ArgumentParser:
     ap.add_argument("--autotest", action="store_true", help="traite 4 pages et compare à la vérité terrain")
     ap.add_argument("--statut", action="store_true", help="état du cache (pages faites / à faire / périmées), sans LM Studio")
     ap.add_argument("--export", action="store_true", help="régénère CSV/JSON/Excel depuis le cache, sans LM Studio")
+    ap.add_argument("--format-sortie", dest="format_sortie", choices=("les-deux", "unifie", "historique"), default="les-deux",
+                    help="unifie = schéma v2 (prenoms_<source>.csv/.json/.xlsx + .riche.json) ; historique = 15 colonnes (prenoms_arabes.*) ; les-deux (défaut)")
+    ap.add_argument("--construire-index", dest="construire_index", action="store_true",
+                    help="lit l'index imprimé du livre (OCR Tesseract, sans modèle) pour contrôler les prénoms extraits (colonnes dans_index / pages_index)")
+    ap.add_argument("--extraction-native", dest="extraction_native", action="store_true",
+                    help="lit la couche de texte du PDF SANS modèle (profils qui le déclarent : Haddadou) : numéro d'entrée, racine, lecture probable…")
+    ap.add_argument("--fusionner", nargs="?", const=".", default=None, metavar="DOSSIER",
+                    help="fusionne tous les documents exportés en format unifié sous DOSSIER (défaut : dossier courant) -> fusion/prenoms_tous.* + index_prenoms.csv")
     ap.add_argument("--methode", choices=("auto", "hybride", "vlm"), default="auto",
                     help="auto = hybride (mise en page + Tesseract + feuille de recadrages) si Tesseract est installé, sinon modèle de vision seul")
     ap.add_argument("--tesseract", default="", help="chemin de tesseract(.exe) (défaut : automatique)")
@@ -3573,6 +3837,7 @@ def construire_cfg(a) -> Config:
                  top_k=int(a.top_k), repeat_penalty=float(a.repeat_penalty), max_tokens=int(a.max_tokens), timeout=int(a.timeout),
                  stall=int(a.stall), attente=int(a.attente), suivi=int(a.suivi), essais=max(1, int(a.essais)), refaire=bool(a.refaire),
                  sauver_images=bool(a.sauver_images), ancien=a.ancien, export_tous=int(a.export_tous), sans_llm=bool(a.export),
+                  format_sortie=getattr(a, "format_sortie", "les-deux"),
                  cle_api=a.cle_api, log_niveau=a.log_niveau, methode=a.methode, tesseract=a.tesseract,
                  tessdata=a.tessdata, tess_lang=a.tess_lang, seuil_passe2=float(getattr(a, "seuil_passe2", 0.2)), passe_arabe_auto=bool(getattr(a, "passe_arabe_auto", True)))
     if a.corps_extra:
@@ -3650,7 +3915,7 @@ def creer_rapport(cfg: Config, chemin_config: str = "", brut_max: int = 25) -> s
         if chemin_config and os.path.exists(chemin_config):
             z.writestr("prenoms_config.json", masquer(_queue_fichier(chemin_config, 100_000).decode("utf-8", "replace")))
         z.writestr("pages.csv", resume_cache_csv(cfg))
-        for nom in ("passe_arabe.csv", "passe_arabe_stats.json"):         # deuxième passe arabe (--completer-arabe)
+        for nom in ("passe_arabe.csv", "passe_arabe_stats.json", "controle_pdf.csv"):         # deuxième passe arabe (--completer-arabe), contrôle du cache par le texte du PDF
             p = os.path.join(cfg.sortie, nom)
             if os.path.exists(p):
                 z.writestr(nom, masquer(_queue_fichier(p, 500_000).decode("utf-8", "replace")))
@@ -3664,6 +3929,7 @@ def creer_rapport(cfg: Config, chemin_config: str = "", brut_max: int = 25) -> s
             "configuration.json   réglages utilisés (prompt résumé par son empreinte, jeton d'API masqué)\n"
             "pages.csv       état de chaque page dans le cache (statut, durée, jetons, tok/s, avertissements)\n"
             "passe_arabe.csv / passe_arabe_stats.json   résultat de --completer-arabe (lectures adoptées / refusées, coûts)\n"
+            "controle_pdf.csv   résultat de --controle-pdf (pages absentes / à moitié extraites / ne correspondant pas au PDF)\n"
             "brut/           dernières sorties brutes des essais ratés (fin des réponses et des réflexions)\n\n"
             "Le zip ne contient ni le PDF, ni les images des pages, ni de secret.\n"))
     return chemin
@@ -3741,6 +4007,16 @@ def main(argv: list[str] | None = None) -> int:
     if not argv or argv == ["--cli"]:
         ap.print_help()                                        # rien à faire : l'aide plutôt qu'une erreur d'usage
         return 0
+    if getattr(a, "fusionner", None) is not None:
+        import schema_sortie as SS
+        try:
+            res = SS.fusionner(a.fusionner)
+        except ValueError as e:
+            print(f"ERREUR : {e}", file=sys.stderr)
+            return 2
+        print("Fusion : " + json.dumps(res["resume"], ensure_ascii=False))
+        print("Fichiers : " + " | ".join(v for k, v in res.items() if k != "resume"))
+        return 0
     if a.lister_profils:
         import profils as PR
         for p in PR.liste_profils():
@@ -3775,6 +4051,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if not a.export and not a.appliquer_corrections and (not a.pdf or not os.path.exists(a.pdf)):
             ap.error(aide_pdf_introuvable(a.pdf))
+        if a.controle_pdf:
+            return afficher_controle_pdf(cfg)
+        if a.construire_index:
+            return construire_index_cmd(cfg, profil)
+        if a.extraction_native:
+            return extraction_native_cmd(cfg, profil)
         if a.autotest:
             autotest(cfg)
             return 0
@@ -3798,14 +4080,14 @@ def main(argv: list[str] | None = None) -> int:
             cfg.sans_llm = True                                # ré-export depuis le cache (relectures comprises)
         if a.completer_arabe:
             st_p2 = completer_arabe(cfg)
-            if st_p2.get("cache_absent"):
+            if st_p2.get("cache_absent") or st_p2.get("pdf_different"):
                 sys.exit(2)
             ecrire_atomique(os.path.join(cfg.sortie, "passe_arabe_stats.json"), json.dumps({"modele": cfg.modele, "seuil": cfg.seuil_passe2, **st_p2}, ensure_ascii=False, indent=1))
             cfg.sans_llm = True                                # ré-export depuis le cache (passe arabe comprise)
         rows, infos, avert = run_pipeline(cfg)
         if cfg.fatal and not rows:
             sys.exit(2)                                        # rien à exporter
-        ch = exporter(rows, infos, cfg.sortie)
+        ch = exporter_tout(rows, infos, cfg)
         evenement("export", intermediaire=False, lignes=len(rows), **ch)
         resume(rows, infos, avert)
         if cfg.ancien:

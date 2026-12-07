@@ -59,17 +59,32 @@ class Executeur:
         if self.simuler:
             return 0, ""
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False)
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
         except FileNotFoundError as e:
             return 127, str(e)
-        except subprocess.TimeoutExpired:
-            return 124, "délai dépassé"
-        sortie = (p.stdout or "") + (p.stderr or "")
+        debut = time.time()
+        pas = 15 if timeout and timeout > 20 else timeout          # une longue attente (chargement d'un gros modèle) affiche sa progression
+        while True:
+            try:
+                out, err = p.communicate(timeout=pas)
+                break
+            except subprocess.TimeoutExpired:
+                ecoule = time.time() - debut
+                if timeout is not None and ecoule >= timeout:
+                    p.kill()
+                    p.communicate()
+                    return 124, "délai dépassé"
+                print(f"    … {int(ecoule)} s écoulées (délai {timeout} s)", flush=True)
+        sortie = (out or "") + (err or "")
         if sortie_fichier:
             os.makedirs(os.path.dirname(sortie_fichier) or ".", exist_ok=True)
             with open(sortie_fichier, "w", encoding="utf-8") as f:
                 f.write(sortie)
         return p.returncode, sortie
+
+    def lire_charge(self, url: str, cle: str) -> dict | None:
+        """Contexte / parallélisme réellement chargés pour `cle` (API de LM Studio), None si inconnu ou injoignable."""
+        return lire_charge(url, cle)
 
     def attendre(self, s: float) -> None:
         if not self.simuler:
@@ -98,6 +113,51 @@ def serveur_pret(url: str) -> bool:
         return False
 
 
+def lire_charge(url: str, cle: str) -> dict | None:
+    base = url.rstrip("/")
+    base = base[:-3] if base.endswith("/v1") else base
+    try:
+        with urllib.request.urlopen(base + "/api/v1/models", timeout=5) as r:
+            data = json.loads(r.read().decode("utf-8", "replace"))
+    except (OSError, ValueError):
+        return None
+    fin = cle.lower().split("/")[-1]
+    for m in data.get("models") or []:
+        if fin not in str(m.get("key", "")).lower():
+            continue
+        for inst in m.get("loaded_instances") or []:
+            c = inst.get("config") or {}
+            return {"ctx": int(c.get("context_length") or 0), "parallel": int(c.get("parallel") or 0)}
+    return None
+
+
+def modeles_locaux(ex: Executeur, lms: str) -> list[dict]:
+    """Modèles téléchargés (lms ls --json) : [{'cle', 'type', 'taille'}] ; liste vide si `lms ls` est indisponible."""
+    code, out = ex.lancer([lms, "ls", "--json"])
+    if code != 0 or ex.simuler:
+        return []
+    try:
+        data = json.loads(out[out.index("["):out.rindex("]") + 1])
+    except ValueError:
+        return []
+    res = []
+    for d in data:
+        if isinstance(d, dict) and d.get("type", "llm") in ("llm", "vlm"):
+            res.append({"cle": str(d.get("modelKey") or d.get("path") or ""), "type": d.get("type", "llm"),
+                        "taille": int(d.get("sizeBytes") or d.get("size_bytes") or 0)})
+    return res
+
+
+def resoudre_modele(nom: str, locaux: list[dict]) -> tuple[str, bool, int]:
+    """(clé à charger, trouvé parmi les modèles téléchargés, taille en octets). Sans liste locale, on ne peut rien affirmer : trouvé = True."""
+    if not locaux:
+        return nom, True, 0
+    exact = [d for d in locaux if d["cle"].lower() == nom.lower()]
+    flou = [d for d in locaux if nom.lower().split("/")[-1] in d["cle"].lower()]
+    ch = (exact or flou or [None])[0]
+    return (ch["cle"], True, ch["taille"]) if ch else (nom, False, 0)
+
+
 def cle_modele(ex: Executeur, lms: str, nom: str) -> str:
     """Identifiant exact pour `lms load` : le nom donné, ou la clé du modèle téléchargé qui le contient (lms ls --json)."""
     code, out = ex.lancer([lms, "ls", "--json"])
@@ -113,22 +173,73 @@ def cle_modele(ex: Executeur, lms: str, nom: str) -> str:
     return (exact or flou or [nom])[0]
 
 
-def charger(ex: Executeur, lms: str, mdl: dict, url: str, delai: int = 240) -> dict:
-    """Décharge tout, charge `mdl` avec son contexte, attend qu'il soit servi. -> {'ok', 'duree_s', 'cle', 'message'}"""
+def charger(ex: Executeur, lms: str, mdl: dict, url: str, delai: int = 900, vram_go: float = 12.0) -> dict:
+    """Décharge tout, charge `mdl` avec son contexte, attend qu'il soit servi.
+    -> {'ok', 'duree_s', 'cle', 'message', 'avertissements'}. Le nom est vérifié AVANT de décharger quoi que ce soit ; le délai de `lms load`
+    est réglable (un gros modèle sur disque lent dépasse facilement 4 minutes) ; à l'expiration on regarde si LM Studio a fini de charger malgré tout."""
     t = time.time()
+    av: list[str] = []
+    locaux = modeles_locaux(ex, lms)
+    cle, trouve, taille = resoudre_modele(mdl["nom"], locaux)
+    if not trouve:
+        proches = [d["cle"] for d in locaux][:12]
+        return {"ok": False, "duree_s": round(time.time() - t, 1), "cle": cle, "avertissements": av,
+                "message": f"modèle « {mdl['nom']} » introuvable parmi les modèles téléchargés (rien n'a été chargé ni téléchargé). "
+                           f"Clés disponibles : {', '.join(proches)}"}
+    if taille and taille > 0.9 * vram_go * 1e9 and str(mdl["gpu"]) in ("max", "1", "1.0"):
+        av.append(f"{cle} pèse {taille / 1e9:.1f} Go pour {vram_go:g} Go de VRAM : chargement lent et déchargement partiel sur le processeur probables "
+                  f"(réduis le contexte avec nom@8192, ou choisis une quantification plus légère)")
     ex.lancer([lms, "unload", "--all"])
-    cle = cle_modele(ex, lms, mdl["nom"])
     code, out = ex.lancer(commande_chargement(lms, mdl, cle), timeout=delai)
+    if code == 124:
+        # `lms load` a été interrompu par le délai, mais LM Studio peut avoir terminé (ou terminer) le chargement de son côté
+        info = None
+        for _ in range(24):                                         # 24 x 5 s = 2 minutes de vérification
+            if ex.simuler:
+                break
+            info = ex.lire_charge(url, cle)
+            if info:
+                break
+            ex.attendre(5)
+        if info:
+            av.append(f"`lms load` a dépassé {delai} s mais le modèle est chargé : augmente --delai-chargement pour éviter l'alerte")
+            code = 0
+        else:
+            return {"ok": False, "duree_s": round(time.time() - t, 1), "cle": cle, "avertissements": av,
+                    "message": f"chargement non terminé après {delai} s (+120 s de vérification). Augmente --delai-chargement (ex. 1800), "
+                               f"vérifie la taille du modèle ({taille / 1e9:.1f} Go) et la vitesse du disque."}
     if code != 0:
-        return {"ok": False, "duree_s": round(time.time() - t, 1), "cle": cle,
+        return {"ok": False, "duree_s": round(time.time() - t, 1), "cle": cle, "avertissements": av,
                 "message": f"`lms load` a échoué (code {code}) : {out.strip()[-300:]}"}
-    fin = time.time() + 60
-    while not ex.simuler and time.time() < fin:
+    for _ in range(30):                                             # 30 x 2 s = 1 minute pour que `lms ps` voie le modèle
+        if ex.simuler:
+            break
         code, out = ex.lancer([lms, "ps"])
         if mdl["nom"].lower().split("/")[-1] in out.lower() or cle.lower().split("/")[-1] in out.lower():
             break
         ex.attendre(2)
-    return {"ok": True, "duree_s": round(time.time() - t, 1), "cle": cle, "message": ""}
+    if not ex.simuler:
+        info = ex.lire_charge(url, cle)
+        if info and info["ctx"] and info["ctx"] < mdl["ctx"]:
+            av.append(f"contexte chargé {info['ctx']} < {mdl['ctx']} demandé : le modèle a été chargé avec un contexte réduit")
+        if info and info["parallel"] and info["parallel"] != mdl["parallel"]:
+            av.append(f"requêtes simultanées chargées : {info['parallel']} (demandé : {mdl['parallel']})")
+    for m in av:
+        print("  ATTENTION : " + m, flush=True)
+    return {"ok": True, "duree_s": round(time.time() - t, 1), "cle": cle, "message": "", "avertissements": av}
+
+
+def lister(ex: Executeur, lms: str, vram_go: float) -> int:
+    """--lister : modèles téléchargés (clé exacte à donner à --modeles), taille, et s'ils tiennent dans la VRAM."""
+    locaux = modeles_locaux(ex, lms)
+    if not locaux:
+        print("Aucun modèle listé : `lms ls --json` indisponible ou vide (LM Studio installé ? `lms` dans le PATH ?).")
+        return 1
+    print(f"{'clé à donner à --modeles':56} {'type':5} {'taille':>8}  tient dans {vram_go:g} Go ?")
+    for d in sorted(locaux, key=lambda x: x["cle"].lower()):
+        go = d["taille"] / 1e9
+        print(f"{d['cle']:56} {d['type']:5} {go:7.1f}G  {'oui' if d['taille'] and d['taille'] <= 0.9 * vram_go * 1e9 else ('NON (déchargement partiel)' if d['taille'] else '?')}")
+    return 0
 
 
 # ----------------------------------------------------------------------------- tâches
@@ -215,7 +326,7 @@ def comparer(a, ex: Executeur) -> dict:
             print(f"\n=== {mdl['nom']} (contexte {mdl['ctx']}, GPU {mdl['gpu']}) ===")
             d = os.path.join(a.sortie, nom_fichier(mdl["nom"]))
             os.makedirs(d, exist_ok=True)
-            ch = charger(ex, lms, mdl, a.url)
+            ch = charger(ex, lms, mdl, a.url, a.delai_chargement, a.vram_go)
             r: dict = {"chargement": ch, "spec": mdl}
             if not ch["ok"]:
                 print("  ÉCHEC du chargement :", ch["message"])
@@ -236,7 +347,7 @@ def comparer(a, ex: Executeur) -> dict:
                 shutil.copytree(a.cache, dc, dirs_exist_ok=True, ignore=shutil.ignore_patterns("logs", "images", "*.tmp"))
             rapport["chaine_avant"] = taux_incoherent(dc) if not ex.simuler else {}
             for mdl in modeles:
-                ch = charger(ex, lms, mdl, a.url)
+                ch = charger(ex, lms, mdl, a.url, a.delai_chargement, a.vram_go)
                 if not ch["ok"]:
                     rapport["chaine"].append({"modele": mdl["nom"], "chargement": ch})
                     continue
@@ -261,6 +372,12 @@ def _cellule(v) -> str:
 def rapport_markdown(r: dict) -> str:
     L = [f"# Comparaison de modèles — {r['date']}", "", f"PDF : `{os.path.basename(r['pdf'])}`", ""]
     cles = ["vedettes", "parasites", "genre", "arabe_lu", "arabe_exact", "arabe_sim_moy", "arabe_voyelles"]
+    notes = [(nom, m["chargement"]) for nom, m in r["modeles"].items() if m["chargement"].get("message") or m["chargement"].get("avertissements")]
+    if notes:
+        L += ["## Chargement des modèles : échecs et avertissements", ""]
+        for nom, ch in notes:
+            L += [f"- **{nom}** : " + " ; ".join(([ch["message"]] if ch.get("message") else []) + list(ch.get("avertissements") or []))]
+        L.append("")
     for meth in sorted({k for m in r["modeles"].values() for k in m if k.startswith("autotest_")}):
         L += [f"## Autotest ({meth.split('_', 1)[1]}) — 4 pages lues à l'œil", "",
               "| Modèle | Chargement | " + " | ".join(cles) + " | s/page | tok/s |", "|---|---|" + "---|" * (len(cles) + 2)]
@@ -319,6 +436,10 @@ def creer_parser() -> argparse.ArgumentParser:
                     help="réflexion pendant la relecture : « non » par défaut (mesuré : avec réflexion le budget s'épuise sans réponse)")
     ap.add_argument("--budget-reflexion", type=int, default=3000, dest="budget_reflexion")
     ap.add_argument("--url", default="http://localhost:1234")
+    ap.add_argument("--delai-chargement", type=int, default=900, dest="delai_chargement",
+                    help="durée max de `lms load` en secondes (défaut 900 ; un modèle de 9 à 13 Go sur un disque lent dépasse 4 minutes)")
+    ap.add_argument("--vram-go", type=float, default=12.0, dest="vram_go", help="VRAM du GPU en Go, pour signaler les modèles trop gros (défaut 12)")
+    ap.add_argument("--lister", action="store_true", help="liste les modèles téléchargés (clé exacte à donner à --modeles) et leur taille, puis s'arrête")
     ap.add_argument("--sortie", default="comparaison", help="dossier des résultats et du rapport")
     ap.add_argument("--garder-charge", action="store_true", help="ne pas décharger le dernier modèle à la fin")
     ap.add_argument("--lms", default="", help="chemin de la commande lms (défaut : automatique)")
@@ -329,6 +450,8 @@ def creer_parser() -> argparse.ArgumentParser:
 
 def main(argv=None, ex: Executeur | None = None) -> int:
     a = creer_parser().parse_args(argv)
+    if a.lister:
+        return lister(ex or Executeur(a.simuler), a.lms or trouver_lms() or "lms", a.vram_go)
     sys.path.insert(0, ICI)
     from extraire_prenoms_llm import trouver_pdf
     a.pdf = trouver_pdf(a.pdf)

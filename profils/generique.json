@@ -1,4 +1,6 @@
 {
+ "source": "generique",
+ "champs": [],
  "description": "Profil par défaut pour un dictionnaire de prénoms inconnu : le modèle de vision lit chaque page entière",
  "motifs_fichier": [],
  "langue": "?",

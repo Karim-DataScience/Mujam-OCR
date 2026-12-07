@@ -1,4 +1,6 @@
 {
+ "source": "usmani",
+ "champs": ["précision"],
  "description": "Islamic Names (Shaykh Imran Ashraf Usmani) : liste Nom : arabe / sens, rubriques Male Names / Female Names, scan sans texte",
  "motifs_fichier": [
   "usmani",

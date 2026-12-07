@@ -1,4 +1,7 @@
 {
+ "source": "geoffroy",
+ "champs": ["translittération", "équivalent_étranger", "thème", "sous_thème", "mixte"],
+ "index": {"fr": [400, 447]},
  "description": "Le livre des prénoms arabes (Y. et N. Geoffroy) : scan sans texte, dictionnaire thématique en deux colonnes MASCULIN (noir) / FEMININ (rouge)",
  "motifs_fichier": [
   "geof",

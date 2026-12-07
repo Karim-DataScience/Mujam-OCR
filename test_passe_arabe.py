@@ -305,6 +305,102 @@ class TestPasseAuto(Base):
         self.assertEqual(self.requetes, [])
 
 
+def faire_pdf(chemin, textes):
+    """PDF avec une couche de texte : textes[i] = texte de la page i+1 ('' = page sans texte intégré)."""
+    import fitz
+    doc = fitz.open()
+    for txt in textes:
+        pg = doc.new_page()
+        for k, ligne in enumerate(txt.splitlines()):
+            pg.insert_text((50, 60 + 14 * k), ligne, fontsize=10)
+    doc.save(chemin)
+    doc.close()
+
+
+TEXTE_BON = "\n".join(f"{n} a short description of this name in the book" for n in NOMS)
+TEXTE_MAUVAIS = "\n".join(f"Zubair{k} bin Awwam another book entirely about companions {k}" for k in range(12))
+
+
+class TestPdfCoherent(Base):
+    def pdf(self, nom, textes):
+        chemin = os.path.join(self.tmp, nom)
+        faire_pdf(chemin, textes)
+        self.cfg.pdf = chemin
+        return chemin
+
+    def test_texte_integre_bon_et_mauvais_pdf(self):
+        import fitz
+        self.pdf("bon.pdf", [TEXTE_BON])
+        d = page(1, list(NOMS))
+        with fitz.open(os.path.join(self.tmp, "bon.pdf")) as doc:
+            self.assertIs(X.pdf_correspond_au_cache(doc, 1, d), True)
+        self.pdf("mauvais.pdf", [TEXTE_MAUVAIS])
+        with fitz.open(os.path.join(self.tmp, "mauvais.pdf")) as doc:
+            self.assertIs(X.pdf_correspond_au_cache(doc, 1, d), False)
+        self.pdf("scan.pdf", [""])
+        with fitz.open(os.path.join(self.tmp, "scan.pdf")) as doc:
+            self.assertIsNone(X.pdf_correspond_au_cache(doc, 1, d))                 # pas de texte intégré : on ne juge pas
+        with fitz.open(os.path.join(self.tmp, "bon.pdf")) as doc:
+            self.assertIsNone(X.pdf_correspond_au_cache(doc, 1, page(1, ["Ahmad"])))  # trop peu de noms
+            self.assertIsNone(X.pdf_correspond_au_cache(doc, 99, d))                   # page hors PDF
+
+    def test_mauvais_pdf_la_passe_s_arrete_sans_rien_modifier(self):
+        self.pdf("mauvais.pdf", [TEXTE_MAUVAIS] * 8)
+        self.ecrire(8, page(8, list(NOMS)))
+        avant = self.lire(8)
+        st = X.completer_arabe(self.cfg)
+        self.assertTrue(st["pdf_different"])
+        self.assertEqual(self.requetes, [])                                          # le modèle n'est même pas sollicité
+        X.resoudre_modele.assert_not_called()
+        self.assertEqual(self.lire(8), avant)
+
+    def test_bon_pdf_la_passe_fonctionne(self):
+        self.pdf("bon.pdf", [TEXTE_BON] * 8)
+        self.ecrire(8, page(8, list(NOMS)))
+        st = X.completer_arabe(self.cfg)
+        self.assertEqual((st["adoptes"], st.get("pdf_different")), (6, None))
+
+    def test_pdf_scanne_sans_texte_la_passe_continue(self):
+        self.pdf("scan.pdf", [""] * 8)
+        self.ecrire(8, page(8, list(NOMS)))
+        self.assertEqual(X.completer_arabe(self.cfg)["adoptes"], 6)
+
+    def test_une_page_isolee_incoherente_est_ignoree(self):
+        self.cfg.pages = [8, 9, 10]
+        self.pdf("mixte.pdf", [TEXTE_BON] * 7 + [TEXTE_BON, TEXTE_MAUVAIS, TEXTE_BON])      # pages 8 et 10 bonnes, page 9 d'un autre texte
+        for p in (8, 9, 10):
+            self.ecrire(p, page(p, list(NOMS)))
+        st = X.completer_arabe(self.cfg)
+        self.assertEqual((st["pages_pdf_different"], st["pages"], st["adoptes"]), (1, 2, 12))
+        self.assertEqual(self.arabes(9), [""] * 6)
+
+    def test_aucune_lecture_exploitable_est_signalee(self):
+        self.lectures.clear()                                                        # le modèle ne rend aucune ligne numérotée exploitable
+        self.cfg.pages = [8, 9]
+        for p in (8, 9):
+            self.ecrire(p, page(p, list(NOMS)))
+        with mock.patch.object(X, "log") as lg:
+            st = X.completer_arabe(self.cfg)
+        self.assertTrue(st["aucune_lecture"])
+        self.assertTrue(any("aucune lecture exploitable" in c.args[0] for c in lg.call_args_list))
+
+    def test_cli_mauvais_pdf_code_2_et_aucun_export(self):
+        import contextlib
+        nom = "A-Dictionary-of-Muslim-Names_by_Professor-Abdur-Rahman (1).pdf"         # le NOM correspond au profil, pas le contenu
+        chemin = os.path.join(self.tmp, nom)
+        faire_pdf(chemin, [TEXTE_MAUVAIS] * 9)
+        sortie = os.path.join(self.tmp, "sortie_abdur")
+        os.makedirs(os.path.join(sortie, "cache"))
+        cfg = X.Config(sortie=sortie, pdf=chemin, pages=[8])
+        X.ecrire_atomique(X.chemin_cache(cfg, 8, 1), json.dumps({**page(8, list(NOMS)), "empreinte": X.empreinte(cfg)}, ensure_ascii=False))
+        with mock.patch.object(X.sys, "argv", ["x", chemin, "--profil", "abdur_rahman_dictionary_of_muslim_names", "--completer-arabe", "--pages", "8",
+                                               "--sortie", sortie]), self.assertRaises(SystemExit) as e:
+            X.main()
+        self.assertEqual(e.exception.code, 2)
+        self.assertFalse(os.path.exists(os.path.join(sortie, "prenoms_arabes.csv")))
+        self.assertFalse(os.path.exists(os.path.join(sortie, "passe_arabe_stats.json")))
+
+
 class TestProfilEtCLI(unittest.TestCase):
     def tearDown(self):
         X.reinitialiser_profil()
