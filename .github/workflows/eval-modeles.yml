@@ -55,7 +55,7 @@ jobs:
         run: python mlops/suivi_modeles.py comparaison/comparaison_modeles.json
       - name: Archiver les résultats
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: comparaison-modeles-${{ github.run_number }}
           path: |
