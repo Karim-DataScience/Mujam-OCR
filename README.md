@@ -378,3 +378,7 @@ python extraire_prenoms_llm.py <pdf Haddadou> --profil haddadou_prenoms_amazighs
 
 ### Format de sortie historique (v5.8.1) — toujours écrit par défaut (`--format-sortie historique` ou `les-deux`)
 `prenoms_arabes.csv / .json / .xlsx` dans `sortie_<profil>/`, mêmes 15 colonnes pour tous les PDF (celles du livre de Geoffroy) : prénom_fr, prénom_arab_diacritiques, genre, description_en_français (= la description, en ANGLAIS pour les livres anglais), prénoms_équivalents, forme_associée, équivalent_étranger, translittération, thème, sous_thème, page_imprimée, page_pdf, id_entrée, mixte, à_vérifier. Pas de colonne « source » ni de clé normalisée : pour joindre deux dictionnaires aujourd'hui il faut normaliser soi-même. Un schéma « noyau commun + colonnes propres à chaque document + clés de jointure » est la priorité 1 de la feuille de route (REPRISE §22).
+
+## DevOps et MLOps
+
+CI GitHub Actions (lint, contrat de données, tests Linux/Windows), release par étiquette, évaluation de modèles sur GPU local avec porte de qualité, conteneur : voir [docs/DEVOPS_MLOPS.md](docs/DEVOPS_MLOPS.md). Raccourcis : `.\run.ps1 aide`.

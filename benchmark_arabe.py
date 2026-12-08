@@ -724,9 +724,9 @@ def rapport(synth: dict, comb: dict, n_items: int, pages: list[dict], abandons: 
         penseurs = {k: v for k, v in synth.items() if v.get("reflexion") == v.get("reflexion") and (v.get("reflexion") or 0) > 0.5}
         L += ["## Lecture des résultats", "",
               f"- Meilleure qualité de lecture quand le lecteur répond : `{mn}` (CER hors vides {pct(ok[mn]['cer_hors_vides'])}, vides {pct(ok[mn]['vides'])}).",
-              *([f"- Lecteurs qui se taisent trop (> 10 % de réponses vides) : " + ", ".join(f"`{k}` ({pct(v['vides'])})" for k, v in vides.items())
+              *(["- Lecteurs qui se taisent trop (> 10 % de réponses vides) : " + ", ".join(f"`{k}` ({pct(v['vides'])})" for k, v in vides.items())
                  + ". Un silence n'est pas une erreur de lecture : il se corrige (relance, autre prompt, autre lecteur)."] if vides else []),
-              *([f"- Modèles qui réfléchissent à chaque réponse : " + ", ".join(f"`{k}` ({v['jetons_moy']:.0f} jetons, {v['s_par_crop']:.1f} s/zone)" for k, v in penseurs.items())
+              *(["- Modèles qui réfléchissent à chaque réponse : " + ", ".join(f"`{k}` ({v['jetons_moy']:.0f} jetons, {v['s_par_crop']:.1f} s/zone)" for k, v in penseurs.items())
                  + ". La réflexion coûte du temps et peut épuiser le budget de jetons (réponse vide) : pour de la lecture, la couper dans LM Studio (réglage du modèle) "
                  "ou préférer une version sans réflexion."] if penseurs else []),
               "- Les captures de la vérité terrain sont peu définies : les erreurs absolues sont pessimistes, le classement relatif reste valable.",

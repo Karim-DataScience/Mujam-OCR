@@ -17,6 +17,7 @@ import time
 import unittest
 from http.server import ThreadingHTTPServer
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X
 from test_extraire_prenoms_llm import MODEL_ID, P55, P150, PDF, FauxLMStudio
 

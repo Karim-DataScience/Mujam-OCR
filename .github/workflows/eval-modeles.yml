@@ -1,0 +1,65 @@
+# MLOps : évaluation de modèles sur TA machine (GPU + LM Studio), à la demande. GitHub n'a ni GPU ni LM Studio : ce workflow tourne sur un
+# « runner auto-hébergé » (voir docs/DEVOPS_MLOPS.md). Déclenchement MANUEL uniquement : jamais sur pull_request (un runner auto-hébergé exécute
+# le code des contributions : à ne pas exposer à des inconnus).
+name: Évaluation des modèles (GPU local)
+
+on:
+  workflow_dispatch:
+    inputs:
+      modeles:
+        description: "Modèles LM Studio, séparés par des virgules (nom[@contexte][#gpu])"
+        default: "google/gemma-4-12b-qat"
+      taches:
+        description: "autotest, relecture (virgules)"
+        default: "autotest"
+      pdf:
+        description: "Chemin du PDF de Geoffroy SUR LE RUNNER (sinon : variable de dépôt PDF_LIVRE)"
+        default: ""
+      delai_chargement:
+        description: "Délai de chargement d'un modèle, en secondes"
+        default: "1800"
+
+permissions:
+  contents: read
+
+jobs:
+  evaluer:
+    runs-on: [self-hosted, windows, lmstudio]
+    timeout-minutes: 300
+    env:
+      PYTHONUTF8: "1"
+      MODELES: ${{ inputs.modeles }}
+      TACHES: ${{ inputs.taches }}
+      PDF_SAISI: ${{ inputs.pdf }}
+      PDF_DEPOT: ${{ vars.PDF_LIVRE }}
+      DELAI: ${{ inputs.delai_chargement }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dépendances
+        shell: powershell
+        run: python -m pip install -r requirements.txt
+      - name: Comparer les modèles
+        shell: powershell
+        run: |
+          $pdf = if ($env:PDF_SAISI) { $env:PDF_SAISI } else { $env:PDF_DEPOT }
+          if (-not $pdf -or -not (Test-Path -LiteralPath $pdf)) { throw "PDF introuvable sur le runner : renseigne l'entrée 'pdf' ou la variable de dépôt PDF_LIVRE" }
+          python comparer_modeles.py $pdf --modeles $env:MODELES --taches $env:TACHES --delai-chargement $env:DELAI --sortie comparaison
+          if ($LASTEXITCODE -ne 0) { throw "comparer_modeles.py a échoué (code $LASTEXITCODE)" }
+      - name: Résumé dans l'onglet du run
+        if: always()
+        shell: powershell
+        run: |
+          if (Test-Path comparaison\comparaison_modeles.md) { Get-Content comparaison\comparaison_modeles.md -Encoding UTF8 | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding UTF8 }
+      - name: Historique et porte de qualité (échoue en cas de régression)
+        shell: powershell
+        run: python mlops/suivi_modeles.py comparaison/comparaison_modeles.json
+      - name: Archiver les résultats
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: comparaison-modeles-${{ github.run_number }}
+          path: |
+            comparaison/comparaison_modeles.md
+            comparaison/comparaison_modeles.json
+            mlops/historique_modeles.csv
+          if-no-files-found: warn

@@ -1,0 +1,94 @@
+# Intégration continue : lint + validation du projet + tests (Linux et Windows, Python 3.12 et 3.13).
+# Sans LM Studio ni GPU : un faux serveur simule le modèle. Les PDF des livres (droits d'auteur) ne sont PAS dans le dépôt :
+# les tests qui en dépendent sont donc IGNORÉS ici (ils tournent sur ta machine, voir run.ps1 test).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:          # réutilisé par release.yml : une version n'est publiée que si ces contrôles passent
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  lint:
+    name: Lint et validation du projet
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Contrat de données, profils, version
+        run: python ci/valider_projet.py
+
+  tests:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: "Tesseract (Linux seulement, langues fra et ara ; sous Windows les tests qui en dépendent sont ignorés)"
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-ara
+      - run: pip install -r requirements.txt
+      - name: Tests unitaires par module
+        run: >
+          python -m unittest
+          test_schema_sortie test_profils test_revue_manuelle test_comparer_modeles test_francais
+          test_profil_choix test_benchmark_arabe test_passe_arabe test_verif_anglais
+          test_pdf_introuvable test_controle_pdf test_json_repare test_devops
+      - name: Tests du moteur
+        run: python test_extraire_prenoms_llm.py
+      - name: Tests de l'interface
+        run: python test_prenoms_tui.py
+
+  audit-dependances:
+    name: Audit des dépendances (informatif)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true       # signale les vulnérabilités connues sans bloquer le développement
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r requirements.txt
+
+  docker:
+    name: Image Docker (construction + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true       # écrit sans pouvoir être testé hors GitHub : à passer en bloquant une fois vert
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mujam-ocr:ci .
+      - run: docker run --rm --entrypoint python mujam-ocr:ci -m unittest test_devops test_schema_sortie test_profils

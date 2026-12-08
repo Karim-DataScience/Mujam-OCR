@@ -18,6 +18,7 @@ import unittest
 
 import controle_index as CI
 import extraction_native as EN
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X
 import profils as PR
 import rubriques as RB

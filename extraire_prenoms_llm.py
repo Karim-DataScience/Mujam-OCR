@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 from PIL import Image
 
-VERSION = "5.9.2"
+VERSION = "5.9.3"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -445,7 +445,7 @@ def image_native(pdf: str, page: int) -> Image.Image:
             info = doc.extract_image(imgs[0][0])
             im = Image.open(io.BytesIO(info["image"]))
             im.load()
-        except Exception:
+        except Exception:  # noqa: BLE001
             im = None
     if im is None:
         fitz = _pymupdf()
@@ -2222,7 +2222,7 @@ def contexte_export(cfg: "Config", profil: dict) -> dict:
         if os.path.isfile(idx):
             import controle_index as CI
             ctx["index"] = CI.charger(idx)
-    except Exception as e:                                       # le contexte est facultatif : jamais bloquant pour l'export
+    except Exception as e:  # noqa: BLE001 ; le contexte est facultatif : jamais bloquant pour l'export
         log(f"contexte d'export (rubriques / index) ignoré : {e}", "WARN")
     return ctx
 
@@ -2245,7 +2245,7 @@ def exporter_tout(rows: list[dict], infos_pages: list[dict], cfg: "Config") -> d
             for k, k2 in (("csv", "csv_v2"), ("json", "json_v2"), ("xlsx", "xlsx_v2")):
                 if k not in ch and k2 in v2:
                     ch[k] = v2[k2]                                 # --format-sortie unifie : les anciens appelants lisent « csv »
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             log(f"export unifié impossible ({type(e).__name__} : {e}) ; l'export historique reste valable", "WARN")
     return ch
 
@@ -3592,7 +3592,7 @@ def appliquer_profil(profil: dict, a, args: list[str]) -> None:
                     import fitz
                     with fitz.open(a.pdf) as doc:
                         fin = len(doc)
-                except Exception:                                    # PDF illisible : l'erreur sera signalée plus loin
+                except Exception:  # noqa: BLE001 ; PDF illisible : l'erreur sera signalée plus loin
                     fin = a.debut
             a.fin = max(a.debut, fin)
     if profil.get("methode") and not PR.explicite(args, "--methode") and getattr(a, "methode", "auto") == "auto":

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X
 
 ABDUR = "A-Dictionary-of-Muslim-Names_by_Professor-Abdur-Rahman (1).pdf"
@@ -22,8 +23,12 @@ class Base(unittest.TestCase):
         # isolation : pdfs_du_dossier() cherche aussi à côté du script ; si de vrais PDF sont à la racine du projet, ils fausseraient ces tests
         self._fichier = mock.patch.object(X, "__file__", os.path.join(self.tmp, "extraire_prenoms_llm.py"))
         self._fichier.start()
+        # isolation : le prenoms_config.json de l'utilisateur (profil / PDF mémorisés) ne doit pas influencer ces tests
+        self._config = mock.patch.object(X, "CONFIG_DEFAUT", os.path.join(self.tmp, "config_absente.json"))
+        self._config.start()
 
     def tearDown(self):
+        self._config.stop()
         self._fichier.stop()
         os.chdir(self.ancien)
         X.reinitialiser_profil()
@@ -113,7 +118,6 @@ class TestMessage(Base):
 class TestCacheAbsent(Base):
     def test_sans_cache_la_passe_s_arrete_et_n_exporte_rien(self):
         sortie = os.path.join(self.tmp, "sortie_vide")
-        err = io.StringIO()
         with mock.patch.object(X.sys, "argv", ["x", "--profil", "abdur_rahman_dictionary_of_muslim_names", "--completer-arabe", "--sortie", sortie]), \
                 mock.patch.object(X, "resoudre_modele") as modele, self.assertRaises(SystemExit) as e:
             X.main()

@@ -295,6 +295,10 @@ python comparer_modeles.py --modeles qwen_vlm_arabic_ocr,allenai/olmocr-2-7b,qwe
 
 `test_pdf_introuvable` : 7 tests échouaient dès que de VRAIS PDF se trouvaient à la racine du projet (cas de l'utilisateur), car `pdfs_du_dossier()` cherche aussi à côté du script. Le moteur est inchangé ; les tests pointent maintenant `__file__` vers leur dossier temporaire. Mesuré dans le bac à sable (Linux, Tesseract 5.3.4 + `fra`/`ara` 4.1, 7 PDF réels SANS le livre de Geoffroy) : `python -m unittest …` 264 OK ; `test_extraire_prenoms_llm.py` 148 tests OK dont 55 ignorés ; `test_prenoms_tui.py` 23 tests tous ignorés (PDF de Geoffroy absent). `--extraction-native` Haddadou rejoué sur le vrai PDF : 1 117 entrées / 1 129 lignes, n° 725 absent, 57 sans genre (identique au §22 bis) ; `--fusionner .` sur ce seul document : 1 129 lignes, 1 113 clés. NON validé : caches réels, `--export` par document, index Geoffroy, LM Studio.
 
+## 22 quinquies. v5.9.3 — tests isolés + DevOps / MLOps (8 déc. 2026)
+
+Les tests étaient sensibles à la machine : `main()` lisait le vrai `prenoms_config.json` (profil Treasury + PDF mémorisés) et, sur un terminal interactif, `benchmark_arabe` posait « Installer maintenant ? ». Corrigé : `isolation_tests.py` (importé avant le moteur dans chaque `test_*.py`) + stdin non interactif dans le test concerné. Ajout : lint (`ruff.toml`), contrat de données (`ci/`), suivi des modèles (`mlops/`), GitHub Actions (`.github/workflows/`), `run.ps1`, `Dockerfile` ; voir `docs/DEVOPS_MLOPS.md` (dont « Ce qui n'est PAS testé »). TOUJOURS À FAIRE : tâche 1 (valider le schéma v5.9.x sur de vrais caches — besoin des messages d'erreur et des premières lignes des fichiers), tâche 2 (comparer les modèles d'arabe : besoin de `--lister` et du rapport), tâche 3 (profils Hareeri / Pénoncourt), puis (B) `--analyser`.
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.

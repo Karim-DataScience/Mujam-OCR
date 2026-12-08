@@ -7,10 +7,12 @@ import shutil
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PIL import Image
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import benchmark_arabe as B
 
 
@@ -462,8 +464,10 @@ class TestPreparation(unittest.TestCase):
         self.assertFalse(any(a[:2] == ("get", "google/gemma-4-31b") for a in self.appels))
 
     def test_sans_accord_rien_n_est_installe(self):
-        self.a.oui = False                                                       # et pas de terminal interactif dans les tests
-        cands, notes, abandons = B.preparer_cites(self.a, log=lambda *x: None)
+        self.a.oui = False
+        # pas de terminal interactif : sur un vrai terminal (PowerShell) la question « Installer maintenant ? » serait posée, et Entrée vaut « oui »
+        with mock.patch.object(B.sys, "stdin", io.StringIO("")):
+            cands, notes, abandons = B.preparer_cites(self.a, log=lambda *x: None)
         self.assertFalse(any(a[0] == "get" or a[:2] == ("pip", "install") or a == ("tessdata",) for a in self.appels))
         self.assertNotIn("lm:qwen/qwen3-vl-2b", cands)
         self.assertIn("Qwen3-VL 2B", abandons)

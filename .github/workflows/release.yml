@@ -1,0 +1,41 @@
+# Publication d'une version : `git tag vX.Y.Z` puis `git push origin vX.Y.Z`.
+# Rien n'est publié si : la CI échoue, VERSION du code != étiquette, ou la note docs/versions/… manque.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  controles:
+    uses: ./.github/workflows/ci.yml
+
+  publier:
+    name: Publier la version
+    needs: controles
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ETIQUETTE: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: "Contrôle : version du code égale à l'étiquette, note de version présente"
+        run: python ci/valider_projet.py --release "$ETIQUETTE"
+      - name: "Archive du code (fichiers suivis par Git seulement, sans PDF ni sorties)"
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=extraction_prenoms_llm/ -o "dist/extraction_prenoms_llm_${ETIQUETTE}.zip" HEAD
+          sha256sum dist/*.zip | tee dist/SHA256SUMS.txt
+      - name: "Notes de version (docs/versions si présente)"
+        run: |
+          note="docs/versions/extraction_prenoms_llm_${ETIQUETTE//./_}.md"
+          if [ -f "$note" ]; then cp "$note" notes.md; else echo "Version ${ETIQUETTE}" > notes.md; fi
+      - name: Créer la release GitHub
+        run: gh release create "$ETIQUETTE" dist/* --title "$ETIQUETTE" --notes-file notes.md --verify-tag

@@ -1,0 +1,9 @@
+# Règles de qualité du dépôt (utilisées par la CI et `.\run.ps1 lint`).
+line-length = 200
+target-version = "py312"
+extend-exclude = ["sortie*", "comparaison", "benchmark/pages"]
+
+[lint]
+select = ["E", "F", "W", "BLE"]
+# choix de style assumés dans le code existant : lignes longues, lambdas nommées, noms à une lettre (l, O)
+ignore = ["E501", "E731", "E741", "E743"]

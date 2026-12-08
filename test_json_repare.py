@@ -2,6 +2,7 @@
 import json
 import unittest
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X
 
 # extrait RÉEL de brut/p092_essai1.txt (identique aux 3 essais)

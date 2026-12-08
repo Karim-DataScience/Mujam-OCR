@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X
 import profils as PR
 
@@ -385,7 +386,6 @@ class TestPdfCoherent(Base):
         self.assertTrue(any("aucune lecture exploitable" in c.args[0] for c in lg.call_args_list))
 
     def test_cli_mauvais_pdf_code_2_et_aucun_export(self):
-        import contextlib
         nom = "A-Dictionary-of-Muslim-Names_by_Professor-Abdur-Rahman (1).pdf"         # le NOM correspond au profil, pas le contenu
         chemin = os.path.join(self.tmp, nom)
         faire_pdf(chemin, [TEXTE_MAUVAIS] * 9)

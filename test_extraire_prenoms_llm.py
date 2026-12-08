@@ -35,6 +35,7 @@ from PIL import Image
 # la configuration de l'utilisateur ne doit jamais influencer les tests
 os.environ["PRENOMS_CONFIG"] = os.path.join(tempfile.gettempdir(), "prenoms_config_tests_absent.json")
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X
 import lecture_hybride as LH
 import mise_en_page as MP

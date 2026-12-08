@@ -11,6 +11,7 @@ import unittest
 
 import fitz
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X
 
 try:

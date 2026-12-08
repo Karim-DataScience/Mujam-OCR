@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+venv
+__pycache__
+*.pyc
+.ruff_cache
+sortie*
+comparaison
+*.pdf
+*.zip
+*.log
+prenoms_config.json
+GUIDE_GIT_PERSO.md

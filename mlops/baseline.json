@@ -1,0 +1,9 @@
+{
+  "_source": "REPRISE.md : autotest 4 pages (55, 56, 100, 150), méthode hybride, gemma-4-12b-qat mesuré en nov. 2026 (22/22 arabe exact, 35/35 voyelles, 7,9 s/page). Aucune autre valeur n'est inventée : seules les mesures connues figurent ici.",
+  "tolerances": {"ratio_baisse_max": 0.05, "duree_hausse_max_pct": 50},
+  "modeles": {
+    "google/gemma-4-12b-qat": {
+      "autotest_hybride": {"arabe_exact": "22/22", "arabe_voyelles": "35/35", "duree_moy_s": 7.9}
+    }
+  }
+}

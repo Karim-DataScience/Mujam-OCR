@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import comparer_modeles as C
 
 

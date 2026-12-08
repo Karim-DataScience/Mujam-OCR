@@ -1,0 +1,32 @@
+{
+ "version_schema": "2",
+ "noyau": [
+  "source",
+  "id_ligne",
+  "id_entrée",
+  "page_pdf",
+  "page_imprimée",
+  "prénom",
+  "clé_prénom",
+  "variantes",
+  "forme_associée",
+  "arabe",
+  "clé_arabe",
+  "genre",
+  "description",
+  "langue_description",
+  "à_vérifier"
+ ],
+ "enrichi": [
+  "réf_coran",
+  "dérivé_de",
+  "type_dérivation",
+  "langue_origine",
+  "statut",
+  "régions"
+ ],
+ "controle": [
+  "dans_index",
+  "pages_index"
+ ]
+}
