@@ -1,5 +1,7 @@
 """Tests de la couche DevOps / MLOps : ci/valider_projet.py et mlops/suivi_modeles.py. python -m unittest test_devops"""
+import contextlib
 import csv
+import io
 import json
 import os
 import shutil
@@ -171,10 +173,12 @@ class TestSuiviModeles(unittest.TestCase):
             b = os.path.join(self.tmp, "b.json")
             with open(b, "w", encoding="utf-8") as f:
                 json.dump(BASE, f)
-            self.assertEqual(M.main([p, "--baseline", b, "--sans-historique"]), attendu)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(M.main([p, "--baseline", b, "--sans-historique"]), attendu)
         with open(p, "w", encoding="utf-8") as f:
             json.dump({"modeles": {}}, f)
-        self.assertEqual(M.main([p, "--sans-historique"]), 1)                    # rapport vide = échec, pas un faux succès
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(M.main([p, "--sans-historique"]), 1)               # rapport vide = échec, pas un faux succès
 
     def test_baseline_du_depot_lisible(self):
         with open(os.path.join(RACINE, "mlops", "baseline.json"), encoding="utf-8") as f:

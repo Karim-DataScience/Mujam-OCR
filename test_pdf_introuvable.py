@@ -133,5 +133,48 @@ class TestCacheAbsent(Base):
         self.assertEqual(st["requetes"], 0)
 
 
+class TestProfilMemorise(Base):
+    """Cas réel (8 déc. 2026) : prenoms_config.json mémorisait le profil Treasury ; tout PDF donné en ligne de commande (comparer_modeles, relectures)
+    était remplacé par celui de Treasury. Un profil mémorisé n'est pas un --profil explicite."""
+
+    def config(self):
+        chemin = os.path.join(self.tmp, "cfg.json")
+        with open(chemin, "w", encoding="utf-8") as f:
+            f.write('{"profil": "treasury_of_muslim_names", "pdf": "TREASURY OF MUSLIM NAMES.pdf"}')
+        return chemin
+
+    def lancer(self, *args):
+        tampon = io.StringIO()
+        with contextlib.redirect_stdout(tampon), mock.patch.object(X, "resoudre_modele"), self.assertRaises(SystemExit):
+            X.main(["--config", self.config(), *args, "--completer-arabe", "--sortie", os.path.join(self.tmp, "sortie_vide")])
+        return tampon.getvalue()
+
+    def test_pdf_en_ligne_de_commande_l_emporte_sur_le_profil_memorise(self):
+        sortie = self.lancer(ABDUR)
+        self.assertIn("profil : abdur_rahman_dictionary_of_muslim_names", sortie)
+        self.assertNotIn("profil : treasury_of_muslim_names", sortie)
+        self.assertIn("mémorisé dans cfg.json ignoré", sortie)                    # l'utilisateur est prévenu, pas surpris
+
+    def test_profil_explicite_en_ligne_de_commande_reste_prioritaire(self):
+        sortie = self.lancer(ABDUR, "--profil", "hakim_dictionary_of_muslim_names")
+        self.assertIn("profil : hakim_dictionary_of_muslim_names", sortie)
+
+    def test_sans_pdf_en_ligne_de_commande_le_profil_memorise_reste_utilise(self):
+        sortie = self.lancer()
+        self.assertIn("profil : treasury_of_muslim_names", sortie)               # usage de la TUI et des commandes sans PDF : inchangé
+        self.assertNotIn("ignoré", sortie)
+
+
+class TestExportSansCache(Base):
+    def test_export_sans_cache_echoue_sans_rien_creer(self):
+        sortie = os.path.join(self.tmp, "sortie_inexistante")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = X.main(["--export", "--profil", "hakim_dictionary_of_muslim_names", "--sortie", sortie])
+        self.assertEqual(code, 2)
+        self.assertIn("aucun cache", err.getvalue())
+        self.assertFalse(os.path.exists(sortie))                                  # ni dossier, ni journal, ni CSV vides qui fausseraient --fusionner
+
+
 if __name__ == "__main__":
     unittest.main()

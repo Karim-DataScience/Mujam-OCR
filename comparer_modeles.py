@@ -276,13 +276,48 @@ def commande_moteur(a, mdl_nom: str, sortie: str, *options: str) -> list[str]:
     return cmd
 
 
+PROFIL_AUTOTEST = "geoffroy_livre_des_prenoms_arabes"      # la vérité terrain de l'autotest (pages 55, 56, 100, 150) est celle du Livre des prénoms arabes
+
+
+def controler_pdf_autotest(pdf: str) -> str:
+    """Message d'erreur si le PDF ne peut pas servir à l'autotest (introuvable, ou autre livre que Geoffroy) ; chaîne vide si tout va bien.
+    Vérifié AVANT de charger le moindre modèle : un chargement coûte de 15 s à plusieurs minutes."""
+    if not pdf or not os.path.isfile(pdf):
+        return (f"PDF introuvable : « {pdf or '(non précisé)'} ». L'autotest lit 4 pages du Livre des prénoms arabes (Geoffroy) : donne le chemin COMPLET de ce PDF "
+                "en premier argument de la commande, entre guillemets s'il contient des espaces.")
+    import profils as PR
+    motifs = PR.charger(PROFIL_AUTOTEST).get("motifs_fichier", [])
+    nom = os.path.basename(pdf)
+    if motifs and not any(re.search(m, nom, re.I) for m in motifs):
+        return (f"« {nom} » n'est pas le Livre des prénoms arabes (le nom attendu contient : {', '.join(motifs)}). L'autotest compare à la vérité terrain de ce livre ; "
+                "sur un autre PDF il n'a aucun sens. Pour comparer des modèles sur un autre livre, utilise la tâche relecture (--taches relecture avec --cache).")
+    return ""
+
+
+def _erreur_du_moteur(chemin_txt: str) -> str:
+    """Première ligne « ERREUR … » (sinon dernière ligne non vide) de la sortie du moteur : ce que l'utilisateur doit lire quand une tâche échoue."""
+    try:
+        with open(chemin_txt, encoding="utf-8", errors="replace") as f:
+            lignes = [x.strip() for x in f if x.strip()]
+    except OSError:
+        return ""
+    for x in lignes:
+        if "ERREUR" in x or "✘" in x:
+            return re.sub(r"^\[\s*[\d.]+s\]\s*", "", x)[:300]
+    return re.sub(r"^\[\s*[\d.]+s\]\s*", "", lignes[-1])[:300] if lignes else ""
+
+
 def tache_autotest(ex: Executeur, a, mdl: dict, dossier: str, methode: str) -> dict:
     sortie = os.path.join(dossier, f"autotest_{methode}")
+    fichier = os.path.join(dossier, f"autotest_{methode}.txt")
     t = time.time()
-    code, _ = ex.lancer(commande_moteur(a, mdl["nom"], sortie, "--autotest", "--methode", methode, "--essais", str(a.essais)),
-                        sortie_fichier=os.path.join(dossier, f"autotest_{methode}.txt"))
+    code, _ = ex.lancer(commande_moteur(a, mdl["nom"], sortie, "--autotest", "--profil", PROFIL_AUTOTEST, "--methode", methode, "--essais", str(a.essais)),
+                        sortie_fichier=fichier)
     res = _lire_json(os.path.join(sortie, "autotest", "score.json")) if not ex.simuler else {}
-    return {"code": code, "duree_totale_s": round(time.time() - t, 1), **res}
+    out = {"code": code, "duree_totale_s": round(time.time() - t, 1), **res}
+    if code and not ex.simuler:
+        out["erreur"] = _erreur_du_moteur(fichier)
+    return out
 
 
 def tache_relecture(ex: Executeur, a, mdl: dict, cache_source: str, dossier_sortie: str) -> dict:
@@ -301,6 +336,11 @@ def tache_relecture(ex: Executeur, a, mdl: dict, cache_source: str, dossier_sort
 
 # ----------------------------------------------------------------------------- orchestration
 def comparer(a, ex: Executeur) -> dict:
+    taches = {t.strip() for t in a.taches.split(",") if t.strip()}
+    if "autotest" in taches and not ex.simuler:                  # avant tout le reste (serveur, chargement) : rien ne sert de charger un modèle pour rien
+        erreur_pdf = controler_pdf_autotest(a.pdf)
+        if erreur_pdf:
+            raise SystemExit("✘ " + erreur_pdf)
     lms = a.lms or trouver_lms() or "lms"
     if not ex.simuler and not (a.lms or trouver_lms()):
         raise SystemExit("La commande `lms` (LM Studio) est introuvable. Dans LM Studio : Settings > Developer > « Install the lms CLI », "
@@ -315,7 +355,6 @@ def comparer(a, ex: Executeur) -> dict:
         if not serveur_pret(a.url):
             raise SystemExit(f"Le serveur LM Studio ne répond pas sur {a.url}.")
     modeles = [lire_modele(s, a.ctx) for s in a.modeles.split(",") if s.strip()]
-    taches = {t.strip() for t in a.taches.split(",") if t.strip()}
     if "relecture" in taches or a.chainer:
         if not a.cache or not os.path.isdir(os.path.join(a.cache, "cache")):
             raise SystemExit("--cache : dossier de sortie existant (celui qui contient « cache/ »), requis pour la relecture / la chaîne.")
@@ -385,6 +424,10 @@ def rapport_markdown(r: dict) -> str:
             t = m.get(meth)
             if not m["chargement"]["ok"]:
                 L.append(f"| {nom} | ÉCHEC | " + " | ".join("—" for _ in cles) + " | — | — |")
+                continue
+            if t and t.get("code"):
+                L.append(f"| {nom} | {m['chargement']['duree_s']} s | **ÉCHEC (code {t['code']})** : {(t.get('erreur') or 'voir le fichier autotest_*.txt').replace('|', '/')} | "
+                         + " | ".join("—" for _ in cles[1:]) + " | — | — |")
                 continue
             sc = (t or {}).get("score", {})
             L.append(f"| {nom} | {m['chargement']['duree_s']} s | " + " | ".join(_cellule(sc.get(k)) for k in cles)
@@ -456,7 +499,8 @@ def main(argv=None, ex: Executeur | None = None) -> int:
     from extraire_prenoms_llm import trouver_pdf
     a.pdf = trouver_pdf(a.pdf)
     if not os.path.isfile(a.pdf) and not a.simuler:
-        print(f"PDF introuvable : « {a.pdf} »", file=sys.stderr)
+        print(f"✘ PDF introuvable : « {a.pdf or '(non précisé)'} ». Donne le chemin du PDF en premier argument de la commande, entre guillemets s'il contient des espaces "
+              "(l'autotest : le Livre des prénoms arabes de Geoffroy).", file=sys.stderr)
         return 2
     try:
         r = comparer(a, ex or Executeur(a.simuler))

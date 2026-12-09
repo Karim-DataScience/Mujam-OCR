@@ -1,4 +1,6 @@
 """Tests de comparer_modeles.py sans LM Studio : un exécuteur factice enregistre les commandes et fabrique les fichiers de résultats."""
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -53,7 +55,7 @@ class TestComparerModeles(unittest.TestCase):
         with open(os.path.join(self.cache, "cache", "p058.json"), "w", encoding="utf-8") as f:
             json.dump({"entrees": [{"prenoms": [{"arabe": "يَقُوب", "orthographes": ["Yaqoub"], "genre": "MASCULIN"}],
                                     "description": "Ya'qūb (Jacob) : fils d'Ishâq, petit-fils d'Ibrâhîm."}]}, f, ensure_ascii=False)
-        self.pdf = os.path.join(self.tmp, "livre.pdf")
+        self.pdf = os.path.join(self.tmp, "lelivredesprenom0000geof.pdf")
         open(self.pdf, "wb").close()
 
     def test_syntaxe_des_modeles(self):
@@ -229,6 +231,69 @@ class TestTrouverPdf(unittest.TestCase):
         with mock.patch.object(X, "log"):
             self.assertTrue(X.trouver_pdf("livre.pdf").endswith("lelivredesprenom0000geof.pdf"))
             self.assertEqual(X.trouver_pdf("lelivredesprenom0000geof.pdf"), "lelivredesprenom0000geof.pdf")
+
+
+class TestAutotestSurLeBonLivre(unittest.TestCase):
+    """L'autotest n'a de sens que sur le Livre des prénoms arabes : contrôle AVANT tout chargement, profil forcé, échec visible dans le rapport."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.sortie = os.path.join(self.tmp, "cmp")
+
+    def pdf(self, nom):
+        chemin = os.path.join(self.tmp, nom)
+        open(chemin, "wb").close()
+        return chemin
+
+    def lancer(self, pdf, ex):
+        with mock.patch.object(C, "serveur_pret", return_value=True):
+            C.main([pdf, "--modeles", "google/gemma-4-12b-qat", "--taches", "autotest", "--sortie", self.sortie, "--lms", "lms"], ex)
+
+    def charges(self, ex):
+        return [c for c in ex.historique if c[1:2] == ["load"]]
+
+    def test_pdf_introuvable_rien_n_est_charge(self):
+        ex = FauxExecuteur()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), mock.patch.object(C, "serveur_pret", return_value=True):
+            code = C.main([os.path.join(self.tmp, "lelivredesprenom0000geof.pdf"), "--modeles", "google/gemma-4-12b-qat", "--taches", "autotest",
+                           "--sortie", self.sortie, "--lms", "lms"], ex)
+        self.assertEqual(code, 2)
+        self.assertIn("PDF introuvable", err.getvalue())
+        self.assertEqual(self.charges(ex), [])
+
+    def test_autre_livre_refuse_rien_n_est_charge(self):
+        ex = FauxExecuteur()
+        with self.assertRaises(SystemExit) as cm:
+            self.lancer(self.pdf("dictionaryofmusl0000haki_1.pdf"), ex)
+        self.assertIn("n'est pas le Livre des prénoms arabes", str(cm.exception))
+        self.assertEqual(self.charges(ex), [])
+
+    def test_le_profil_de_geoffroy_est_impose_au_moteur(self):
+        ex = FauxExecuteur()
+        self.lancer(self.pdf("lelivredesprenom0000geof.pdf"), ex)
+        cmd = [c for c in ex.historique if "--autotest" in c][0]
+        self.assertEqual(cmd[cmd.index("--profil") + 1], C.PROFIL_AUTOTEST)
+
+    def test_un_echec_de_l_autotest_est_lisible_dans_le_rapport(self):
+        ex = FauxExecuteur()
+        base = ex.lancer
+
+        def lancer(cmd, sortie_fichier=None, timeout=None):
+            if "--autotest" in cmd:
+                ex.historique.append(cmd)
+                with open(sortie_fichier, "w", encoding="utf-8") as f:
+                    f.write("[    0.1s] profil : x\n[    0.3s] ERREUR : le modèle ne répond pas | au format attendu\n")
+                return 2, ""
+            return base(cmd, sortie_fichier, timeout)
+        ex.lancer = lancer
+        self.lancer(self.pdf("lelivredesprenom0000geof.pdf"), ex)
+        with open(os.path.join(self.sortie, "comparaison_modeles.md"), encoding="utf-8") as f:
+            md = f.read()
+        self.assertIn("ÉCHEC (code 2)", md)
+        self.assertIn("le modèle ne répond pas / au format attendu", md)          # le « | » est neutralisé pour ne pas casser le tableau
+
 
 
 if __name__ == "__main__":

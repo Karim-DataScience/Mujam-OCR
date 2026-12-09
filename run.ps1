@@ -1,9 +1,10 @@
-<#
+﻿<#
  Raccourcis du projet (PowerShell). Usage : .\run.ps1 <commande>
    test        tous les tests (PDF_LIVRE détecté automatiquement s'il est à la racine)
    rapide      seulement le groupe de tests rapides (python -m unittest ...)
    lint        ruff
    valider     contrat de données, profils, version
+   caches      liste les dossiers sortie* et le nombre de fichiers de leur dossier cache
    suivi       historique + porte de qualité sur comparaison\comparaison_modeles.json
    release     contrôles avant d'étiqueter : lint + valider (avec la version du code) + tests
    docker      construit l'image mujam-ocr:local
@@ -35,6 +36,12 @@ switch ($Commande) {
     "rapide"  { Executer "tests rapides" { python -m unittest @groupe } }
     "lint"    { Executer "ruff" { python -m ruff check . } }
     "valider" { Executer "validation du projet" { python ci/valider_projet.py } }
+    "caches" {
+        Get-ChildItem -Directory -Filter "sortie*" | ForEach-Object {
+            $n = @(Get-ChildItem (Join-Path $_.FullName "cache") -File -ErrorAction SilentlyContinue).Count
+            "$($_.Name) : $n fichier(s) dans cache"
+        }
+    }
     "suivi"   { Executer "suivi des modèles" { python mlops/suivi_modeles.py comparaison/comparaison_modeles.json } }
     "test" {
         Trouver-Livre
@@ -53,5 +60,5 @@ switch ($Commande) {
         Write-Host "`nPrêt : git add -A ; git commit -m `"v$v : ...`" ; git push ; git tag v$v ; git push origin v$v" -ForegroundColor Green
     }
     "docker"  { Executer "docker build" { docker build -t mujam-ocr:local . } }
-    default   { Get-Content -LiteralPath $PSCommandPath -TotalCount 11 }
+    default   { Get-Content -LiteralPath $PSCommandPath -TotalCount 12 }
 }

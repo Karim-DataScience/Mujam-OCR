@@ -377,6 +377,27 @@ class TestFusion(unittest.TestCase):
         self.doc("hakim", [("Abd al-Qadir", "عبد القادر"), ("Zaid", "زَيْد")], "Servant of the Able.")
         self.doc("usmani", [("Abdulqadir", "عبدالقادر")], "(Persian) Servant.", champs=["précision"])
 
+    def test_document_vide_est_signale_avec_son_nom(self):
+        """Cas réel (8 déc. 2026) : un dossier sans cache exporté donnait « 0 lignes » sans rien dire."""
+        self.trois_documents()
+        self.doc("geoffroy", [], "x")
+        res = S.fusionner(self.racine)
+        self.assertEqual(res["resume"]["par_document"]["geoffroy"], 0)
+        self.assertEqual(res["resume"]["par_document"]["hakim"], 2)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = X.main(["--fusionner", self.racine])
+        self.assertEqual(code, 0)                                                  # les autres documents sont fusionnés
+        self.assertIn("sans aucune ligne : geoffroy", err.getvalue())
+
+    def test_fusion_de_documents_tous_vides_echoue(self):
+        self.doc("geoffroy", [], "x")
+        err = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = X.main(["--fusionner", self.racine])
+        self.assertEqual(code, 1)
+        self.assertIn("aucune ligne", err.getvalue())
+
     def test_fusion_trois_sources_et_cle_arabe_commune(self):
         self.trois_documents()
         res = S.fusionner(self.racine)

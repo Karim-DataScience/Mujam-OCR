@@ -299,6 +299,10 @@ python comparer_modeles.py --modeles qwen_vlm_arabic_ocr,allenai/olmocr-2-7b,qwe
 
 Les tests étaient sensibles à la machine : `main()` lisait le vrai `prenoms_config.json` (profil Treasury + PDF mémorisés) et, sur un terminal interactif, `benchmark_arabe` posait « Installer maintenant ? ». Corrigé : `isolation_tests.py` (importé avant le moteur dans chaque `test_*.py`) + stdin non interactif dans le test concerné. Ajout : lint (`ruff.toml`), contrat de données (`ci/`), suivi des modèles (`mlops/`), GitHub Actions (`.github/workflows/`), `run.ps1`, `Dockerfile` ; voir `docs/DEVOPS_MLOPS.md` (dont « Ce qui n'est PAS testé »). TOUJOURS À FAIRE : tâche 1 (valider le schéma v5.9.x sur de vrais caches — besoin des messages d'erreur et des premières lignes des fichiers), tâche 2 (comparer les modèles d'arabe : besoin de `--lister` et du rapport), tâche 3 (profils Hareeri / Pénoncourt), puis (B) `--analyser`.
 
+## 22 sexies. v5.9.4 — profil mémorisé, autotest protégé (8 déc. 2026)
+
+Premier essai réel de `comparer_modeles` : les 3 modèles (qwen_vlm_arabic_ocr, allenai/olmocr-2-7b, qwen/qwen3-vl-8b) n'ont lu aucune page. Cause : `prenoms_config.json` mémorisait le profil Treasury, traité comme `--profil` explicite, qui remplaçait le PDF donné (Geoffroy puis Hakim) et faisait refuser l'autotest. Corrigé (voir docs/versions/extraction_prenoms_llm_v5_9_4.md). Constats : chargements de 16 à 75 s (le problème d'expiration n'est ni confirmé ni infirmé) ; aucun cache de Geoffroy sur la machine ; caches Abdur Rahman (142) et Treasury (165) à utiliser pour valider le schéma (tâche 1). Règle : pour comparer des modèles, l'autotest n'accepte que le PDF de Geoffroy.
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.

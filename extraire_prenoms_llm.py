@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 from PIL import Image
 
-VERSION = "5.9.3"
+VERSION = "5.9.4"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -3998,6 +3998,14 @@ def main(argv: list[str] | None = None) -> int:
     valides = {x.dest for x in ap._actions}
     ap.set_defaults(**{k: v for k, v in charger_config(chemin_cfg).items() if k in valides})
     a = ap.parse_args(argv)
+    if a.profil:
+        import profils as PR
+        if not PR.explicite(argv, "--profil"):
+            pdf_en_ligne = creer_parser().parse_args(argv).pdf                 # sans les valeurs de prenoms_config.json
+            if pdf_en_ligne:
+                log(f"profil « {a.profil} » mémorisé dans {os.path.basename(chemin_cfg)} ignoré : le PDF « {pdf_en_ligne} » est donné en ligne de commande "
+                    "(profil détecté par son nom ; --profil pour le forcer)", "WARN")
+                a.profil = ""
     repetees = sorted({o for o in argv if o.startswith("--") and "=" not in o and argv.count(o) > 1})
     for o in repetees:
         print(f"ATTENTION : l'option {o} est donnée plusieurs fois, seule la DERNIÈRE compte (argparse écrase en silence).", file=sys.stderr)
@@ -4016,6 +4024,13 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print("Fusion : " + json.dumps(res["resume"], ensure_ascii=False))
         print("Fichiers : " + " | ".join(v for k, v in res.items() if k != "resume"))
+        vides = [k for k, n in res["resume"].get("par_document", {}).items() if n == 0]
+        if vides:
+            print(f"ATTENTION : document(s) sans aucune ligne : {', '.join(vides)}. Cache absent ou jamais exporté ? "
+                  "Exporte-les (--export avec le bon --profil et --sortie) puis relance --fusionner ; ou supprime le dossier s'il ne sert à rien.", file=sys.stderr)
+        if res["resume"]["lignes"] == 0:
+            print("ERREUR : la fusion ne contient aucune ligne.", file=sys.stderr)
+            return 1
         return 0
     if a.lister_profils:
         import profils as PR
@@ -4028,6 +4043,10 @@ def main(argv: list[str] | None = None) -> int:
         cfg, profil = cfg_avec_profil(a, argv)
     except ValueError as e:
         ap.error(str(e))
+    if a.export and not os.path.isdir(os.path.join(cfg.sortie, "cache")):
+        print(f"ERREUR : aucun cache dans « {os.path.join(cfg.sortie, 'cache')} » : --export régénère les fichiers À PARTIR du cache, il n'y a rien à exporter. "
+              "Vérifie --sortie (dossiers qui ont un cache : `.\\run.ps1 caches`) ou lance d'abord l'extraction ; rien n'a été créé.", file=sys.stderr)
+        return 2
     if profil:
         log(f"profil : {profil['nom']}")
         memoriser_profil(cfg, profil)

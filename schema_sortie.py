@@ -621,5 +621,5 @@ def fusionner(racine: str, sortie: str | None = None) -> dict:
         wb.save(ch["xlsx"])
     except ImportError:
         pass
-    ch["resume"] = {"documents": sources, "lignes": len(toutes), "cles": len(idx)}
+    ch["resume"] = {"documents": sources, "lignes": len(toutes), "cles": len(idx), "par_document": {m["source"]: n for _, m, n in metas}}
     return ch
