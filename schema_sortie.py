@@ -389,6 +389,9 @@ def lignes_v2(rows: list[dict], profil: dict | None, ctx: dict | None = None) ->
     return out
 
 
+INFO_FLAGS_DEFAUT = frozenset({"arabe_sans_voyelles"})       # drapeaux qui INFORMENT sans demander de vérification ; un profil peut en ajouter (clé « drapeaux_informatifs »)
+
+
 def est_a_verifier(v: dict, info_flags=()) -> bool:
     return any(x and x not in info_flags for x in (v.get("à_vérifier") or "").split("; "))
 
@@ -452,7 +455,7 @@ def ecrire_sorties(rows: list[dict], infos_pages: list[dict], dossier: str, prof
     with open(ch["schema"], "w", encoding="utf-8") as f:
         json.dump({"schema": VERSION_SCHEMA, "source": src, "profil": (profil or {}).get("nom", ""), "colonnes": cols,
                    "groupes": {"noyau": NOYAU, "enrichi": ENRICHI, "contrôle": CONTROLE, "spécifique": spec},
-                   "fichier_plat": nom + ".json"}, f, ensure_ascii=False, indent=1)
+                   "fichier_plat": nom + ".json", "drapeaux_informatifs": sorted(set(info_flags) | INFO_FLAGS_DEFAUT)}, f, ensure_ascii=False, indent=1)
     try:
         ch["xlsx_v2"] = _ecrire_xlsx(os.path.join(dossier, nom + ".xlsx"), cols, lignes, infos_pages, spec, info_flags)
     except ImportError:
@@ -540,7 +543,7 @@ def trouver_documents(racine: str) -> list[str]:
     return sorted(res)
 
 
-def index_cles(lignes: list[dict]) -> list[dict]:
+def index_cles(lignes: list[dict], flags_par_source: dict | None = None) -> list[dict]:
     groupes: dict = {}
     for v in lignes:
         for typ, cle in (("arabe", v.get("clé_arabe", "")), ("prénom", v.get("clé_prénom", ""))):
@@ -553,7 +556,7 @@ def index_cles(lignes: list[dict]) -> list[dict]:
                 if v.get("genre"):
                     g["genres"].add(v["genre"])
                 g["n"] += 1
-                g["av"] += 1 if est_a_verifier(v) else 0
+                g["av"] += 1 if est_a_verifier(v, INFO_FLAGS_DEFAUT | set((flags_par_source or {}).get(v.get("source")) or ())) else 0
     res = []
     for (typ, cle), g in groupes.items():
         res.append({"type_clé": typ, "clé": cle, "nb_sources": len(g["sources"]), "sources": ";".join(sorted(g["sources"])),
@@ -597,7 +600,7 @@ def fusionner(racine: str, sortie: str | None = None) -> dict:
     ch["json"] = os.path.join(sortie, "prenoms_tous.json")
     with open(ch["json"], "w", encoding="utf-8") as f:
         json.dump(toutes, f, ensure_ascii=False, indent=1)
-    idx = index_cles(toutes)
+    idx = index_cles(toutes, {m["source"]: set(m.get("drapeaux_informatifs") or ()) | INFO_FLAGS_DEFAUT for _, m, _ in metas})
     ch["index"] = os.path.join(sortie, "index_prenoms.csv")
     ecrire_csv(ch["index"], COLS_INDEX, idx)
     try:

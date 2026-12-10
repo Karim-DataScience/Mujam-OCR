@@ -14,6 +14,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import sys
 import time
 
@@ -67,7 +68,17 @@ def extraire(rapport: dict) -> list[dict]:
     return lignes
 
 
-def ajouter_historique(chemin: str, rapport: dict, lignes: list[dict]) -> int:
+def version_du_projet(racine: str = RACINE) -> str:
+    """VERSION du code (extraire_prenoms_llm.py) : c'est elle qui relie une mesure au code qui l'a produite (le champ « version » du rapport est celle de comparer_modeles)."""
+    try:
+        with open(os.path.join(racine, "extraire_prenoms_llm.py"), encoding="utf-8") as f:
+            m = re.search(r'^VERSION\s*=\s*"([^"]+)"', f.read(), re.M)
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
+def ajouter_historique(chemin: str, rapport: dict, lignes: list[dict], version: str | None = None) -> int:
     neuf = not os.path.isfile(chemin) or os.path.getsize(chemin) == 0
     os.makedirs(os.path.dirname(os.path.abspath(chemin)), exist_ok=True)
     date = rapport.get("date") or time.strftime("%Y-%m-%d %H:%M")
@@ -76,7 +87,7 @@ def ajouter_historique(chemin: str, rapport: dict, lignes: list[dict]) -> int:
         if neuf:
             w.writerow(ENTETE)
         for ln in lignes:
-            w.writerow([date, rapport.get("version", ""), ln["modele"], ln["tache"], ln["metrique"], ln["valeur"]])
+            w.writerow([date, version if version is not None else rapport.get("version", ""), ln["modele"], ln["tache"], ln["metrique"], ln["valeur"]])
     return len(lignes)
 
 
@@ -117,6 +128,7 @@ def main(argv=None) -> int:
     ap.add_argument("rapport", help="comparaison_modeles.json produit par comparer_modeles.py")
     ap.add_argument("--historique", default=os.path.join(RACINE, "mlops", "historique_modeles.csv"))
     ap.add_argument("--baseline", default=os.path.join(RACINE, "mlops", "baseline.json"))
+    ap.add_argument("--version", default="", help="version du code qui a produit le rapport (défaut : VERSION du projet ; à préciser si le rapport est plus ancien)")
     ap.add_argument("--sans-historique", action="store_true", help="ne pas écrire dans l'historique (contrôle seul)")
     a = ap.parse_args(argv)
     with open(a.rapport, encoding="utf-8") as f:
@@ -126,7 +138,7 @@ def main(argv=None) -> int:
         print("✘ rapport sans aucun modèle : rien à suivre")
         return 1
     if not a.sans_historique:
-        print(f"historique : {ajouter_historique(a.historique, rapport, lignes)} ligne(s) ajoutée(s) à {a.historique}")
+        print(f"historique : {ajouter_historique(a.historique, rapport, lignes, a.version or version_du_projet())} ligne(s) ajoutée(s) à {a.historique}")
     baseline = {}
     if os.path.isfile(a.baseline):
         with open(a.baseline, encoding="utf-8") as f:

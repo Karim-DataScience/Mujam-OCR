@@ -55,6 +55,9 @@ def controler_profils(racine: str = RACINE) -> list[str]:
             continue
         if p.get("nom") != f[:-5]:
             erreurs.append(f"profils/{f} : « nom » vaut {p.get('nom')!r}, attendu {f[:-5]!r}")
+        d = p.get("drapeaux_informatifs", [])
+        if not isinstance(d, list) or not all(isinstance(x, str) and x for x in d):
+            erreurs.append(f"profils/{f} : « drapeaux_informatifs » doit être une liste de chaînes non vides")
         for m in p.get("motifs_fichier") or []:
             try:
                 re.compile(m)

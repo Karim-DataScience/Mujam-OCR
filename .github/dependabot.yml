@@ -5,6 +5,8 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    # requirements.txt fixe des MINIMUMS (>=) : sans ceci Dependabot relève le minimum à chaque sortie, ce qui oblige à mettre à jour sans raison
+    versioning-strategy: increase-if-necessary
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

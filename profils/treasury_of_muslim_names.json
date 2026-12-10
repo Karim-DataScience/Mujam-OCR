@@ -24,5 +24,9 @@
   "description": "Name of one of the sons of Sayyidina Aadam; his sacrifice was accepted by Allah but that of Qabeel, his brother, rejected."
  },
  "notes": "Qualité attendue plus faible (photos, perspective). Essaie --max-cote 2200 ; vérifie sur un échantillon.",
- "nom": "treasury_of_muslim_names"
+ "nom": "treasury_of_muslim_names",
+ "drapeaux_informatifs": [
+  "sans_point_final",
+  "description_courte"
+ ]
 }

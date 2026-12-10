@@ -26,5 +26,9 @@
   "description": "organiser, governor, arranger, adjuster, administrator, director, a composer of verses"
  },
  "notes": "Le texte intégré du PDF est exploitable pour le latin mais pas pour l'arabe : lecture par le modèle de vision.",
- "nom": "abdur_rahman_dictionary_of_muslim_names"
+ "nom": "abdur_rahman_dictionary_of_muslim_names",
+ "drapeaux_informatifs": [
+  "sans_point_final",
+  "description_courte"
+ ]
 }

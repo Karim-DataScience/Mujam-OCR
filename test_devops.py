@@ -64,6 +64,12 @@ class TestValiderProjet(unittest.TestCase):
         self.assertTrue(any("« nom »" in x for x in e))
         self.assertTrue(any("motif_fichier invalide" in x for x in e))
 
+    def test_drapeaux_informatifs_mal_formes(self):
+        d = mini_depot(self.tmp)
+        with open(os.path.join(d, "profils", "faux.json"), "w", encoding="utf-8") as f:
+            json.dump({"nom": "faux", "drapeaux_informatifs": "sans_point_final"}, f)
+        self.assertTrue(any("drapeaux_informatifs" in x for x in V.controler_profils(d)))
+
     def test_profil_json_illisible(self):
         d = mini_depot(self.tmp)
         with open(os.path.join(d, "profils", "casse.json"), "w", encoding="utf-8") as f:
@@ -119,6 +125,15 @@ class TestSuiviModeles(unittest.TestCase):
         self.assertIn(("google/gemma-4-12b-qat", "autotest_hybride", "arabe_exact"), cles)
         self.assertIn(("google/gemma-4-12b-qat", "relecture", "incoherents_apres_pct"), cles)
         self.assertIn(("autre/modele", "chargement", "ok"), cles)
+
+    def test_version_du_projet_et_historique(self):
+        self.assertRegex(M.version_du_projet(), r"^\d+\.\d+\.\d+$")
+        h = os.path.join(self.tmp, "h.csv")
+        r = rapport()
+        M.ajouter_historique(h, r, M.extraire(r), "9.9.9")
+        with open(h, encoding="utf-8", newline="") as f:
+            lignes = list(csv.reader(f, delimiter=";"))
+        self.assertEqual({x[1] for x in lignes[1:]}, {"9.9.9"})                # la version du projet, pas celle de comparer_modeles
 
     def test_historique_ajoute_sans_ecraser(self):
         h = os.path.join(self.tmp, "sous", "hist.csv")

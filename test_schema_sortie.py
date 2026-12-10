@@ -377,6 +377,32 @@ class TestFusion(unittest.TestCase):
         self.doc("hakim", [("Abd al-Qadir", "عبد القادر"), ("Zaid", "زَيْد")], "Servant of the Able.")
         self.doc("usmani", [("Abdulqadir", "عبدالقادر")], "(Persian) Servant.", champs=["précision"])
 
+    def test_index_ignore_arabe_sans_voyelles_et_les_drapeaux_informatifs_du_document(self):
+        """Cas réel (9 déc. 2026) : 100 % des lignes d'Abdur Rahman comptaient « à vérifier » dans l'index parce que arabe_sans_voyelles (pourtant
+        informatif à l'export) et sans_point_final (normal pour des définitions courtes) étaient comptés."""
+        base = {"clé_prénom": "x", "clé_arabe": "", "prénom": "X", "arabe": "", "genre": "", "à_vérifier": ""}
+        lignes = [dict(base, source="a", à_vérifier="arabe_sans_voyelles"),
+                  dict(base, source="a", à_vérifier="arabe_sans_voyelles; sans_point_final"),
+                  dict(base, source="b", à_vérifier="sans_point_final"),
+                  dict(base, source="b", à_vérifier="arabe_vide")]
+        sans_flags_de_profil = S.index_cles(lignes)[0]["lignes_à_vérifier"]
+        avec = S.index_cles(lignes, {"a": {"sans_point_final"}})[0]["lignes_à_vérifier"]
+        self.assertEqual(sans_flags_de_profil, 3)          # a2 (sans_point_final), b1, b2 ; arabe_sans_voyelles seul ne compte plus
+        self.assertEqual(avec, 2)                          # le profil de « a » déclare sans_point_final informatif : seules les lignes de « b » restent
+
+    def test_schema_json_enregistre_les_drapeaux_informatifs_et_la_fusion_les_applique(self):
+        racine = os.path.join(self.racine, "a")
+        S.ecrire_sorties([], [], racine, {"nom": "p_a", "source": "a", "champs": []}, None, {"sans_point_final"})
+        with open(os.path.join(racine, "schema.json"), encoding="utf-8") as f:
+            meta = json.load(f)
+        self.assertEqual(meta["drapeaux_informatifs"], ["arabe_sans_voyelles", "sans_point_final"])
+
+    def test_profils_abdur_et_treasury_declarent_leurs_drapeaux_informatifs(self):
+        import profils as PR
+        for nom in ("abdur_rahman_dictionary_of_muslim_names", "treasury_of_muslim_names"):
+            self.assertEqual(sorted(PR.charger(nom)["drapeaux_informatifs"]), ["description_courte", "sans_point_final"])
+        self.assertNotIn("drapeaux_informatifs", PR.charger("geoffroy_livre_des_prenoms_arabes"))     # Geoffroy : comportement inchangé
+
     def test_document_vide_est_signale_avec_son_nom(self):
         """Cas réel (8 déc. 2026) : un dossier sans cache exporté donnait « 0 lignes » sans rien dire."""
         self.trois_documents()

@@ -83,12 +83,14 @@ class TestComparerModeles(unittest.TestCase):
         loads = [c for c in ex.historique if c[0] == "lms" and c[1] == "load"]
         self.assertEqual(loads[1][loads[1].index("--context-length") + 1], "12288")
         self.assertEqual(verbes[-1], "unload")
-        rapport = json.load(open(os.path.join(self.tmp, "cmp", "comparaison_modeles.json"), encoding="utf-8"))
+        with open(os.path.join(self.tmp, "cmp", "comparaison_modeles.json"), encoding="utf-8") as f:
+            rapport = json.load(f)
         self.assertEqual(set(rapport["modeles"]), {"prism-ml/bonsai-27b", "google/gemma-4-12b-qat"})
         self.assertEqual(rapport["modeles"]["prism-ml/bonsai-27b"]["relecture"]["stats"]["corrigees"], 4)
         self.assertEqual(len(rapport["chaine"]), 2)
         self.assertEqual(rapport["chaine_avant"]["incoherentes"], 1)           # يَقُوب est incohérent avec Ya'qūb
-        md = open(os.path.join(self.tmp, "cmp", "comparaison_modeles.md"), encoding="utf-8").read()
+        with open(os.path.join(self.tmp, "cmp", "comparaison_modeles.md"), encoding="utf-8") as f:
+            md = f.read()
         self.assertIn("| prism-ml/bonsai-27b |", md)
         self.assertIn("35/35", md)
         self.assertIn("## Chaîne", md)
@@ -108,10 +110,12 @@ class TestComparerModeles(unittest.TestCase):
         argv = [self.pdf, "--modeles", "ornith-1.0-9b,prism-ml/bonsai-27b", "--taches", "autotest", "--sortie", os.path.join(self.tmp, "cmp"), "--lms", "lms"]
         with mock.patch.object(C, "serveur_pret", return_value=True):
             C.main(argv, ex)
-        rapport = json.load(open(os.path.join(self.tmp, "cmp", "comparaison_modeles.json"), encoding="utf-8"))
+        with open(os.path.join(self.tmp, "cmp", "comparaison_modeles.json"), encoding="utf-8") as f:
+            rapport = json.load(f)
         self.assertFalse(rapport["modeles"]["ornith-1.0-9b"]["chargement"]["ok"])
         self.assertTrue(rapport["modeles"]["prism-ml/bonsai-27b"]["chargement"]["ok"])
-        md = open(os.path.join(self.tmp, "cmp", "comparaison_modeles.md"), encoding="utf-8").read()
+        with open(os.path.join(self.tmp, "cmp", "comparaison_modeles.md"), encoding="utf-8") as f:
+            md = f.read()
         self.assertIn("ÉCHEC", md)
         self.assertIn("mémoire insuffisante", md)                                    # la cause de l'échec est dans le rapport, pas seulement « ÉCHEC »
 
@@ -228,7 +232,8 @@ class TestTrouverPdf(unittest.TestCase):
         ancien = os.getcwd()
         os.chdir(tmp)
         self.addCleanup(os.chdir, ancien)
-        with mock.patch.object(X, "log"):
+        # isolation : trouver_pdf cherche aussi à côté du script ; un vrai PDF de Geoffroy à la racine du projet fausserait le test
+        with mock.patch.object(X, "log"), mock.patch.object(X, "__file__", os.path.join(tmp, "extraire_prenoms_llm.py")):
             self.assertTrue(X.trouver_pdf("livre.pdf").endswith("lelivredesprenom0000geof.pdf"))
             self.assertEqual(X.trouver_pdf("lelivredesprenom0000geof.pdf"), "lelivredesprenom0000geof.pdf")
 
@@ -240,6 +245,13 @@ class TestAutotestSurLeBonLivre(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.sortie = os.path.join(self.tmp, "cmp")
+        import extraire_prenoms_llm as X
+        ancien = os.getcwd()
+        os.chdir(self.tmp)                                                          # isolation : ni le dossier courant ni celui du script ne contiennent de vrais PDF
+        self.addCleanup(os.chdir, ancien)
+        patch = mock.patch.object(X, "__file__", os.path.join(self.tmp, "extraire_prenoms_llm.py"))
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def pdf(self, nom):
         chemin = os.path.join(self.tmp, nom)

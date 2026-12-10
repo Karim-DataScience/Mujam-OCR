@@ -16,3 +16,5 @@ venv/
 *.png
 !benchmark/pages/*.png
 /GUIDE_GIT_PERSO.md
+
+fusion/

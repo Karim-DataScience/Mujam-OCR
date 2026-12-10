@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 from PIL import Image
 
-VERSION = "5.9.4"
+VERSION = "5.9.5"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -2043,7 +2043,8 @@ def assembler(resultats: dict, nb_bandes: int) -> tuple[list[dict], list[str]]:
 
 
 LATIN_OK = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿŒœ'’ʿʾ‘`\- .]+$")
-INFO_FLAGS = {"arabe_sans_voyelles"}
+INFO_FLAGS_BASE = frozenset({"arabe_sans_voyelles"})
+INFO_FLAGS = set(INFO_FLAGS_BASE)                  # recalculé à chaque lancement : base + « drapeaux_informatifs » du profil
 
 
 def translit_de(row: dict) -> str:
@@ -4047,6 +4048,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERREUR : aucun cache dans « {os.path.join(cfg.sortie, 'cache')} » : --export régénère les fichiers À PARTIR du cache, il n'y a rien à exporter. "
               "Vérifie --sortie (dossiers qui ont un cache : `.\\run.ps1 caches`) ou lance d'abord l'extraction ; rien n'a été créé.", file=sys.stderr)
         return 2
+    INFO_FLAGS.clear()
+    INFO_FLAGS.update(INFO_FLAGS_BASE | set((profil or {}).get("drapeaux_informatifs") or ()))
     if profil:
         log(f"profil : {profil['nom']}")
         memoriser_profil(cfg, profil)

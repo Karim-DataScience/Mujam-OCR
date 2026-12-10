@@ -303,6 +303,10 @@ Les tests étaient sensibles à la machine : `main()` lisait le vrai `prenoms_co
 
 Premier essai réel de `comparer_modeles` : les 3 modèles (qwen_vlm_arabic_ocr, allenai/olmocr-2-7b, qwen/qwen3-vl-8b) n'ont lu aucune page. Cause : `prenoms_config.json` mémorisait le profil Treasury, traité comme `--profil` explicite, qui remplaçait le PDF donné (Geoffroy puis Hakim) et faisait refuser l'autotest. Corrigé (voir docs/versions/extraction_prenoms_llm_v5_9_4.md). Constats : chargements de 16 à 75 s (le problème d'expiration n'est ni confirmé ni infirmé) ; aucun cache de Geoffroy sur la machine ; caches Abdur Rahman (142) et Treasury (165) à utiliser pour valider le schéma (tâche 1). Règle : pour comparer des modèles, l'autotest n'accepte que le PDF de Geoffroy.
 
+## 22 septies. v5.9.5 — premières mesures réelles (9 déc. 2026)
+
+Autotest réel (4 p. Geoffroy) : qwen_vlm_arabic_ocr 0/22 arabe exact (boucles, 149 s/p) ; olmocr-2-7b 19/22, 6 parasites, 24 s/p ; qwen3-vl-8b 22/22 exact mais 29/35 voyelles, 14 s/p ; référence gemma-4-12b-qat 22/22, 35/35, 7,9 s/p (autre session). Chargements de 19 à 64 s : l'ancien délai de 240 s n'aurait pas expiré ; problème d'expiration non reproduit. Schéma v5.9 validé sur Abdur Rahman (2 572 lignes) et Treasury (2 960) + fusion (6 661 lignes, 9 616 clés) ; « à vérifier » saturé corrigé par `drapeaux_informatifs` (voir docs/versions/extraction_prenoms_llm_v5_9_5.md). RESTE : relancer les exports (nouveaux comptes), tâche relecture pour départager les modèles sur un autre livre, tests dépendant du PDF de Geoffroy, tâche 3 (profils Hareeri / Pénoncourt), puis (B) `--analyser`. Attention : `fusion/` ne doit pas être versionné (contenu des livres).
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.
