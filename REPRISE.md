@@ -311,6 +311,10 @@ Autotest réel (4 p. Geoffroy) : qwen_vlm_arabic_ocr 0/22 arabe exact (boucles, 
 
 Échec `test_hybride_une_seule_requete_par_page` = faux serveur du test désaccordé (regex sans l'indice « translittération approximative »), pas le moteur ; 148/148 avec le PDF de Geoffroy, TUI 23/23. Nouvelle tâche `comparer_modeles --taches cibles` (vérité terrain Abdur, 119 lectures) : voir docs/versions/extraction_prenoms_llm_v5_9_6.md. Hareeri : début à la page 55. RESTE : lancer `cibles` + `autotest` avec gemma dans le MÊME `--modeles` ; Hareeri deux colonnes et genre Pénoncourt (PDF nécessaires) ; puis (B) `--analyser`. `fusion/`, `sortie_*/` et les PDF ne sont jamais versionnés.
 
+## 22 nonies. v5.9.7 — premières mesures `cibles` (12 déc. 2026)
+
+Même session, 119 cibles Abdur : gemma-4-12b-qat 108/111 (97,3 %), qwen3-vl-8b 102/111 (91,9 %, 5× plus lent), olmocr-2-7b 98/111 (88,3 %, 3 non lues) après correction du ya/kaf persan (voir docs/versions/extraction_prenoms_llm_v5_9_7.md). Décision confirmée : gemma-4-12b-qat reste le lecteur d'arabe. v5.9.6 taguée avec un test TUI en échec (course du test, corrigée ici). RESTE : Hareeri deux colonnes et genre Pénoncourt (PDF nécessaires), puis (B) `--analyser`.
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.

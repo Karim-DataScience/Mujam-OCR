@@ -371,6 +371,12 @@ class TestCibles(unittest.TestCase):
         self.assertEqual(C.norm_arabe("عَبْدُ الأَحَد"), C.norm_arabe("عبد الاحد"))      # voyelles, alef-hamza et espaces ignorés
         self.assertEqual(C.norm_arabe("مَسْئُول"), C.norm_arabe("مسيول"))               # hamza sur ya = ya
 
+    def test_ya_et_kaf_persans_sont_les_memes_lettres(self):
+        """Mesure réelle du 12 déc. : « بختیار » (ی persan) jugé faux face à « بختيار » ; 9 faux échecs de gemma sur 12."""
+        self.assertEqual(C.norm_arabe("بختیار"), C.norm_arabe("بختيار"))
+        self.assertEqual(C.norm_arabe("ضحی"), C.norm_arabe("ضحى"))
+        self.assertEqual(C.norm_arabe("کامل"), C.norm_arabe("كامل"))
+
     def test_appariement_dans_l_ordre_et_absentes(self):
         ok, ko = C.apparier_cibles(C.charger_cibles(self.verite), self.cache)
         self.assertEqual([(c["nom"], c["pos"]) for c in ok], [("Abd-ul-Ahad", (1, 1)), ("Ahmad", (2, 1)), ("Abdul Qadir", (3, 1)), ("Abdul Qadir", (4, 1))])

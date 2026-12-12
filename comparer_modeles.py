@@ -36,7 +36,7 @@ import urllib.request
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 MOTEUR = os.path.join(ICI, "extraire_prenoms_llm.py")
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 
 # ----------------------------------------------------------------------------- spécification d'un modèle
@@ -362,6 +362,7 @@ def norm_arabe(s: str) -> str:
     Reprend la tolérance de la vérité terrain (« juste au détail de voyelles / hamza / variante de ya près »)."""
     s = re.sub(r"[\u064B-\u065F\u0670\u0640\u200e\u200f]", "", str(s or ""))
     s = re.sub(r"[آأإٱ]", "ا", s).replace("ى", "ي").replace("ئ", "ي").replace("ؤ", "و").replace("ء", "")
+    s = s.replace("ی", "ي").replace("ک", "ك")            # ya et kaf PERSANS (U+06CC, U+06A9) imprimés par les livres pour les noms persans = ya / kaf arabes
     return re.sub(r"[^\u0621-\u064A]", "", s)
 
 

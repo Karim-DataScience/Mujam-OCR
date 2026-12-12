@@ -456,7 +456,8 @@ class TestTUI(unittest.IsolatedAsyncioTestCase):
             await pilot.click("#j-rapport")
             self.assertTrue(await self.attendre(
                 pilot, lambda: glob.glob(os.path.join(self.tmp, "rapports", "rapport_debug_*.zip")), 20))
-            self.assertIn("rapport de debug", lignes(app.query_one("#journal", RichLog)))
+            # le zip apparaît AVANT que le fil n'écrive « rapport de debug : … » dans le journal (course constatée sous Windows) : on attend la ligne
+            self.assertTrue(await self.attendre(pilot, lambda: "rapport de debug" in lignes(app.query_one("#journal", RichLog)), 20))
             await pilot.click("#j-effacer")
             await pilot.pause(0.2)
             self.assertEqual(lignes(app.query_one("#journal", RichLog)), "")
