@@ -459,6 +459,17 @@ class TestCibles(unittest.TestCase):
         self.assertIn("aucune lecture étiquetée", str(cm.exception))
         self.assertEqual([c for c in ex.historique if c[0] == "lms" and c[1] == "load"], [])
 
+    def test_cibles_ne_demande_pas_le_pdf_de_geoffroy_mais_l_autotest_oui(self):
+        """Régression v5.9.8 : la CI (sans aucun PDF) échouait, car main() exigeait le PDF de Geoffroy même pour --taches cibles.
+        `trouver_pdf` est neutralisé : un PDF présent à la racine du projet (ta machine) masquerait le défaut."""
+        import extraire_prenoms_llm as X
+        ex = FauxExecuteurCibles({"Abd-ul-Ahad": "عبد الاحد"})
+        base = ["--modeles", "google/gemma-4-12b-qat", "--cache", self.cache, "--verite", self.verite, "--lms", "lms"]
+        with mock.patch.object(X, "trouver_pdf", return_value=""), mock.patch.object(C, "serveur_pret", return_value=True), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(C.main(base + ["--taches", "cibles", "--sortie", os.path.join(self.tmp, "c1")], ex), 0)
+            self.assertEqual(C.main(base + ["--taches", "autotest", "--sortie", os.path.join(self.tmp, "c2")], ex), 2)
+
     def test_cache_manquant_pour_cibles(self):
         argv = ["--modeles", "google/gemma-4-12b-qat", "--taches", "cibles", "--sortie", os.path.join(self.tmp, "cmp"), "--lms", "lms"]
         with mock.patch.object(C, "serveur_pret", return_value=True), contextlib.redirect_stdout(io.StringIO()):

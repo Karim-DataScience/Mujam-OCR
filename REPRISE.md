@@ -315,6 +315,10 @@ Autotest réel (4 p. Geoffroy) : qwen_vlm_arabic_ocr 0/22 arabe exact (boucles, 
 
 Même session, 119 cibles Abdur : gemma-4-12b-qat 108/111 (97,3 %), qwen3-vl-8b 102/111 (91,9 %, 5× plus lent), olmocr-2-7b 98/111 (88,3 %, 3 non lues) après correction du ya/kaf persan (voir docs/versions/extraction_prenoms_llm_v5_9_7.md). Décision confirmée : gemma-4-12b-qat reste le lecteur d'arabe. v5.9.6 taguée avec un test TUI en échec (course du test, corrigée ici). RESTE : Hareeri deux colonnes et genre Pénoncourt (PDF nécessaires), puis (B) `--analyser`.
 
+## 22 decies. v5.9.8 — CI rouge sur v5.9.6 / v5.9.7 (12 déc. 2026)
+
+`comparer_modeles` exigeait le PDF de Geoffroy même pour `cibles` / `relecture` : invisible chez toi (PDF à la racine), fatal sur la CI (aucun PDF dans le dépôt). Corrigé en 1.1.2 + test de non-régression. Règle : tester aussi SANS PDF dans le dossier avant de pousser (déplacer temporairement les PDF) ; v5.9.6 et v5.9.7 restent des tags à CI rouge.
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.

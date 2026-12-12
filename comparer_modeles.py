@@ -36,7 +36,7 @@ import urllib.request
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 MOTEUR = os.path.join(ICI, "extraire_prenoms_llm.py")
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 
 
 # ----------------------------------------------------------------------------- spécification d'un modèle
@@ -709,7 +709,8 @@ def main(argv=None, ex: Executeur | None = None) -> int:
     sys.path.insert(0, ICI)
     from extraire_prenoms_llm import trouver_pdf
     a.pdf = trouver_pdf(a.pdf)
-    if not os.path.isfile(a.pdf) and not a.simuler:
+    taches = {t.strip() for t in a.taches.split(",") if t.strip()}
+    if "autotest" in taches and not os.path.isfile(a.pdf) and not a.simuler:        # le PDF de Geoffroy ne sert qu'à l'autotest (pas à relecture ni à cibles)
         print(f"✘ PDF introuvable : « {a.pdf or '(non précisé)'} ». Donne le chemin du PDF en premier argument de la commande, entre guillemets s'il contient des espaces "
               "(l'autotest : le Livre des prénoms arabes de Geoffroy).", file=sys.stderr)
         return 2
