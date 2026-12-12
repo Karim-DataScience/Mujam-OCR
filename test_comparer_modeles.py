@@ -308,5 +308,181 @@ class TestAutotestSurLeBonLivre(unittest.TestCase):
 
 
 
+class FauxExecuteurCibles(FauxExecuteur):
+    """Comme FauxExecuteur ; en plus `--completer-arabe` écrit passe_arabe.csv comme le moteur : une ligne par bloc VIDE de la copie du cache,
+    avec la lecture prévue dans `self.lectures` {nom latin: arabe} (nom absent -> bloc non lu)."""
+
+    def __init__(self, lectures):
+        super().__init__()
+        self.lectures = lectures
+
+    def lancer(self, cmd, sortie_fichier=None, timeout=None):
+        r = super().lancer(cmd, sortie_fichier, timeout)
+        if "--completer-arabe" in cmd:
+            sortie = cmd[cmd.index("--sortie") + 1]
+            lignes = ["page;entree;bloc;nom;arabe;cout;decision;indice"]
+            for nom_f in sorted(os.listdir(os.path.join(sortie, "cache"))):
+                page = int(nom_f[1:4])
+                with open(os.path.join(sortie, "cache", nom_f), encoding="utf-8") as f:
+                    d = json.load(f)
+                for i, e in enumerate(d["entrees"], 1):
+                    for j, b in enumerate(e["prenoms"], 1):
+                        nom = b["orthographes"][0]
+                        if not b.get("arabe") and nom in self.lectures:
+                            lignes.append(f"{page};{i};{j};{nom};{self.lectures[nom]};0.1;adoptée;")
+            with open(os.path.join(sortie, "passe_arabe.csv"), "w", encoding="utf-8-sig") as f:
+                f.write("\n".join(lignes) + "\n")
+            with open(os.path.join(sortie, "passe_arabe_stats.json"), "w", encoding="utf-8") as f:
+                json.dump({"pages": 1, "requetes": 1}, f)
+        return r
+
+
+class TestCibles(unittest.TestCase):
+    """Tâche « cibles » : relecture d'arabe sur des mots dont la bonne lecture est connue (vérité terrain), sans filtre du vérificateur."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.cache = os.path.join(self.tmp, "sortie_abdur")
+        os.makedirs(os.path.join(self.cache, "cache"))
+
+        def bloc(nom, arabe):
+            return {"orthographes": [nom], "arabe": arabe, "genre": "MASCULIN", "valide": True}
+        pages = {8: [bloc("Abd-ul-Ahad", "عبد الاحد"), bloc("Ahmad", "احمد"), bloc("Abdul Qadir", "عبد القادر"), bloc("Abdul Qadir", "عبد القادر"), bloc("Zaid", "زيد")],
+                 17: [bloc("Salim", "سالم")]}
+        for p, blocs in pages.items():
+            d = {"entrees": [{"prenoms": [b], "description": "x"} for b in blocs], "passe_arabe_faite": True}
+            with open(os.path.join(self.cache, "cache", f"p{p:03d}.json"), "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False)
+        self.verite = os.path.join(self.tmp, "verite.json")
+        lect = [
+            {"page": 8, "entree": 1, "nom": "Abd-ul-Ahad", "arabe": "عبد الأحد", "juste": True, "erreur": ""},
+            {"page": 8, "entree": 2, "nom": "Ahmad", "arabe": "أحمد", "juste": True, "erreur": ""},
+            {"page": 8, "entree": 3, "nom": "Abdul Qadir", "arabe": "عبد القادر", "juste": True, "erreur": ""},
+            {"page": 8, "entree": 4, "nom": "Abdul Qadir", "arabe": "عبد القدير", "juste": False, "erreur": "faux"},
+            {"page": 17, "entree": 1, "nom": "Inconnu", "arabe": "غير", "juste": True, "erreur": ""},
+            {"page": 99, "entree": 1, "nom": "Salim", "arabe": "سالم", "juste": True, "erreur": ""},
+        ]
+        with open(self.verite, "w", encoding="utf-8") as f:
+            json.dump({"lectures": lect}, f, ensure_ascii=False)
+
+    def test_normalisation(self):
+        self.assertEqual(C.cle_nom("Abd-ul-Ahad"), "abdulahad")
+        self.assertEqual(C.norm_arabe("عَبْدُ الأَحَد"), C.norm_arabe("عبد الاحد"))      # voyelles, alef-hamza et espaces ignorés
+        self.assertEqual(C.norm_arabe("مَسْئُول"), C.norm_arabe("مسيول"))               # hamza sur ya = ya
+
+    def test_appariement_dans_l_ordre_et_absentes(self):
+        ok, ko = C.apparier_cibles(C.charger_cibles(self.verite), self.cache)
+        self.assertEqual([(c["nom"], c["pos"]) for c in ok], [("Abd-ul-Ahad", (1, 1)), ("Ahmad", (2, 1)), ("Abdul Qadir", (3, 1)), ("Abdul Qadir", (4, 1))])
+        raisons = {c["page"]: c["raison"] for c in ko}
+        self.assertIn("nom introuvable", raisons[17])
+        self.assertIn("page absente", raisons[99])
+
+    def test_page_lue_en_hybride_n_est_pas_une_cible(self):
+        chemin = os.path.join(self.cache, "cache", "p008.json")
+        with open(chemin, encoding="utf-8") as f:
+            d = json.load(f)
+        d["methode"] = "hybride"
+        with open(chemin, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        ok, ko = C.apparier_cibles(C.charger_cibles(self.verite), self.cache)
+        self.assertEqual(ok, [])
+        self.assertTrue(any("hybride" in c["raison"] for c in ko))
+
+    def test_preparation_vide_l_arabe_cible_sans_toucher_la_source(self):
+        ok, _ = C.apparier_cibles(C.charger_cibles(self.verite), self.cache)
+        dest = os.path.join(self.tmp, "copie")
+        self.assertEqual(C.preparer_cache_cibles(self.cache, dest, ok), [8])
+        with open(os.path.join(dest, "cache", "p008.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        arabes = [e["prenoms"][0]["arabe"] for e in d["entrees"]]
+        self.assertEqual(arabes, ["", "", "", "", "زيد"])                 # les 4 cibles vidées, le 5e bloc (non ciblé) garde son arabe
+        self.assertNotIn("valide", d["entrees"][0]["prenoms"][0])
+        self.assertNotIn("passe_arabe_faite", d)
+        with open(os.path.join(self.cache, "cache", "p008.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["entrees"][0]["prenoms"][0]["arabe"], "عبد الاحد")
+
+    def test_notation(self):
+        ok, _ = C.apparier_cibles(C.charger_cibles(self.verite), self.cache)
+        dest = os.path.join(self.tmp, "copie")
+        C.preparer_cache_cibles(self.cache, dest, ok)
+        ex = FauxExecuteurCibles({"Abd-ul-Ahad": "عَبْدُ الْأَحَدِ", "Ahmad": "محمد", "Abdul Qadir": "عبد القادر"})     # 1 exacte (voyelles ignorées), 1 fausse, 2 « Abdul Qadir » identiques
+        ex.lancer(["python", "moteur", "--completer-arabe", "--sortie", dest])
+        n = C.noter_cibles(ok, dest)
+        self.assertEqual((n["etiquetees_justes"], n["exactes"], n["pct_exact"]), (3, 2, 66.7))      # Abd-ul-Ahad et le 1er Abdul Qadir
+        self.assertEqual((n["etiquetees_fausses"], n["erreurs_reproduites"]), (1, 0))               # lecture différente de l'erreur connue : « à juger »
+        verdicts = {(d["nom"], d["verdict"]) for d in n["detail"]}
+        self.assertIn(("Ahmad", "fausse"), verdicts)
+        self.assertIn(("Abdul Qadir", "autre lecture (à juger)"), verdicts)
+
+    def test_comparaison_complete_meme_session_et_rapport(self):
+        ex = FauxExecuteurCibles({"Abd-ul-Ahad": "عبد الاحد", "Ahmad": "أحمد", "Abdul Qadir": "عبد القدير"})
+        sortie = os.path.join(self.tmp, "cmp")
+        argv = ["--modeles", "google/gemma-4-12b-qat,qwen/qwen3-vl-8b", "--taches", "cibles", "--cache", self.cache, "--verite", self.verite,
+                "--sortie", sortie, "--lms", "lms"]
+        ex.locaux.append({"modelKey": "qwen/qwen3-vl-8b", "type": "llm"})
+        with mock.patch.object(C, "serveur_pret", return_value=True):
+            self.assertEqual(C.main(argv, ex), 0)
+        cmds = [c for c in ex.historique if "--completer-arabe" in c]
+        self.assertEqual(len(cmds), 2)
+        c = cmds[0]
+        self.assertEqual(c[c.index("--profil") + 1], C.PROFIL_CIBLES)
+        self.assertEqual(c[c.index("--seuil-passe2") + 1], "99")           # le vérificateur ne filtre pas : on mesure la lecture brute
+        self.assertEqual(c[c.index("--pages") + 1], "8")
+        with open(os.path.join(sortie, "comparaison_modeles.json"), encoding="utf-8") as f:
+            r = json.load(f)
+        self.assertEqual(r["session"]["ordre"], ["google/gemma-4-12b-qat", "qwen/qwen3-vl-8b"])
+        t = r["modeles"]["google/gemma-4-12b-qat"]["cibles"]
+        self.assertEqual((t["exactes"], t["etiquetees_justes"], t["erreurs_reproduites"], t["etiquetees_fausses"]), (2, 3, 1, 1))   # « عبد القدير » : rate la cible juste, redonne l'erreur connue
+        self.assertEqual(len(r["cibles_absentes"]), 2)
+        with open(os.path.join(sortie, "comparaison_modeles.md"), encoding="utf-8") as f:
+            md = f.read()
+        self.assertIn("Relecture sur cibles connues", md)
+        self.assertIn("| google/gemma-4-12b-qat | 4 | 2 / 3 | 66.7 % |", md)
+        self.assertIn("| 1 / 1 |", md)
+        self.assertIn("ordre de passage : google/gemma-4-12b-qat → qwen/qwen3-vl-8b", md)
+
+    def test_aucune_cible_arrete_avant_tout_chargement(self):
+        with open(self.verite, "w", encoding="utf-8") as f:
+            json.dump({"lectures": [{"page": 99, "entree": 1, "nom": "Salim", "arabe": "سالم", "juste": True, "erreur": ""}]}, f)
+        ex = FauxExecuteurCibles({})
+        argv = ["--modeles", "google/gemma-4-12b-qat", "--taches", "cibles", "--cache", self.cache, "--verite", self.verite, "--sortie", os.path.join(self.tmp, "cmp"), "--lms", "lms"]
+        with mock.patch.object(C, "serveur_pret", return_value=True), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                C.main(argv, ex)
+        self.assertIn("aucune lecture étiquetée", str(cm.exception))
+        self.assertEqual([c for c in ex.historique if c[0] == "lms" and c[1] == "load"], [])
+
+    def test_cache_manquant_pour_cibles(self):
+        argv = ["--modeles", "google/gemma-4-12b-qat", "--taches", "cibles", "--sortie", os.path.join(self.tmp, "cmp"), "--lms", "lms"]
+        with mock.patch.object(C, "serveur_pret", return_value=True), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as cm:
+                C.main(argv, FauxExecuteurCibles({}))
+        self.assertIn("--cache", str(cm.exception))
+
+    def test_vraie_verite_terrain_du_depot(self):
+        cibles = C.charger_cibles()
+        self.assertEqual(len(cibles), 119)
+        self.assertEqual(sorted({c["page"] for c in cibles}), [8, 17, 20, 21, 36, 63, 72])
+        self.assertTrue(all(c["arabe"] and C.norm_arabe(c["arabe"]) for c in cibles))
+
+
+class TestRelectureSansCible(unittest.TestCase):
+    def test_signale_quand_le_cache_n_a_aucun_suspect(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        cache = os.path.join(tmp, "sortie")
+        os.makedirs(os.path.join(cache, "cache"))
+        with open(os.path.join(cache, "cache", "p010.json"), "w", encoding="utf-8") as f:
+            json.dump({"entrees": [{"prenoms": [{"arabe": "أحمد", "orthographes": ["Ahmad"], "genre": "MASCULIN"}], "description": "Ahmad : le plus loué."}]}, f, ensure_ascii=False)
+        ex = FauxExecuteur()
+        argv = ["--modeles", "google/gemma-4-12b-qat", "--taches", "relecture", "--cache", cache, "--sortie", os.path.join(tmp, "cmp"), "--lms", "lms"]
+        with mock.patch.object(C, "serveur_pret", return_value=True):
+            C.main(argv, ex)
+        with open(os.path.join(tmp, "cmp", "comparaison_modeles.md"), encoding="utf-8") as f:
+            md = f.read()
+        self.assertIn("Relecture sans cible", md)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,7 @@
  ],
  "langue": "en",
  "pages": {
-  "debut": 17,
+  "debut": 55,
   "fin": 237
  },
  "decalage_page_imprimee": 0,
@@ -25,6 +25,6 @@
   "genre": "",
   "description": "The All Knower [This attributive Name is mentioned 153 times in the Noble Qur'an.]"
  },
- "notes": "Les pages de noms d'Allah (≈ 55-130) sont d'un genre différent des prénoms : filtre-les sur la colonne genre vide si besoin.",
+ "notes": "Les pages 1-54 sont l'introduction (prose, pas d'entrées) : la lecture commence à la page 55 (v5.9.6). Les pages de noms d'Allah (≈ 55-130) sont d'un genre différent des prénoms : filtre-les sur la colonne genre vide si besoin. Non traités : pages sur deux colonnes (non décrites dans la mise en page).",
  "nom": "hareeri_dictionary_of_islamic_names"
 }

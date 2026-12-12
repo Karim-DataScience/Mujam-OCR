@@ -88,6 +88,13 @@ class TestProfils(unittest.TestCase):
         self.assertEqual(X.lookup_theme(55)[0], "1. Les prophètes")
 
 
+class TestHareeriIntroduction(unittest.TestCase):
+    def test_la_lecture_commence_apres_l_introduction(self):
+        """Pages 1-54 de Hareeri = introduction en prose (titres courants vides dans la carte des rubriques) : pas de page d'entrées avant la 55."""
+        prof = PR.charger("hareeri_dictionary_of_islamic_names")
+        self.assertEqual((prof["pages"]["debut"], prof["pages"]["fin"]), (55, 237))
+
+
 class TestModeleParDefaut(unittest.TestCase):
     def _models(self, bonsai_charge):
         inst = [{"id": "x", "config": {"context_length": 12000, "parallel": 1}}]

@@ -307,6 +307,10 @@ Premier essai réel de `comparer_modeles` : les 3 modèles (qwen_vlm_arabic_ocr,
 
 Autotest réel (4 p. Geoffroy) : qwen_vlm_arabic_ocr 0/22 arabe exact (boucles, 149 s/p) ; olmocr-2-7b 19/22, 6 parasites, 24 s/p ; qwen3-vl-8b 22/22 exact mais 29/35 voyelles, 14 s/p ; référence gemma-4-12b-qat 22/22, 35/35, 7,9 s/p (autre session). Chargements de 19 à 64 s : l'ancien délai de 240 s n'aurait pas expiré ; problème d'expiration non reproduit. Schéma v5.9 validé sur Abdur Rahman (2 572 lignes) et Treasury (2 960) + fusion (6 661 lignes, 9 616 clés) ; « à vérifier » saturé corrigé par `drapeaux_informatifs` (voir docs/versions/extraction_prenoms_llm_v5_9_5.md). RESTE : relancer les exports (nouveaux comptes), tâche relecture pour départager les modèles sur un autre livre, tests dépendant du PDF de Geoffroy, tâche 3 (profils Hareeri / Pénoncourt), puis (B) `--analyser`. Attention : `fusion/` ne doit pas être versionné (contenu des livres).
 
+## 22 octies. v5.9.6 — test hybride, tâche `cibles`, Hareeri (12 déc. 2026)
+
+Échec `test_hybride_une_seule_requete_par_page` = faux serveur du test désaccordé (regex sans l'indice « translittération approximative »), pas le moteur ; 148/148 avec le PDF de Geoffroy, TUI 23/23. Nouvelle tâche `comparer_modeles --taches cibles` (vérité terrain Abdur, 119 lectures) : voir docs/versions/extraction_prenoms_llm_v5_9_6.md. Hareeri : début à la page 55. RESTE : lancer `cibles` + `autotest` avec gemma dans le MÊME `--modeles` ; Hareeri deux colonnes et genre Pénoncourt (PDF nécessaires) ; puis (B) `--analyser`. `fusion/`, `sortie_*/` et les PDF ne sont jamais versionnés.
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.

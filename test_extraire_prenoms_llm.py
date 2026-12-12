@@ -1206,7 +1206,7 @@ class FauxLMStudio(BaseHTTPRequestHandler):
         if FauxLMStudio.feuille_invalide:
             return "je ne sais pas lire cette feuille"
         rep = {}
-        for m in re.finditer(r"^(A\d+) : prénom « (.*?) »$", texte, re.M):
+        for m in re.finditer(r"^(A\d+) : prénom « (.*?) »(?:, translittération approximative « .*? » \(.*\))?$", texte, re.M):
             bas = m.group(2).lower()
             rep[m.group(1)] = next((v for k, v in self.ARABE if k in bas), "")
         for m in re.finditer(r"^(T\d+) : lecture automatique approximative « (.*?) »$", texte, re.M):
@@ -1392,7 +1392,9 @@ class TestBoutEnBout(unittest.TestCase):
 
     # --- outils
     def lancer(self, *args, pdf=True):
-        base = ([PDF] if pdf else []) + ["--url", self.url, "--sortie", self.tmp, "--tokens-image", "0", "--suivi", "0", "--methode", "vlm"]
+        base = ([PDF] if pdf else []) + ["--url", self.url, "--sortie", self.tmp, "--tokens-image", "0", "--suivi", "0"]
+        if "--methode" not in args:                       # sinon argparse écrit « option donnée plusieurs fois » (la dernière compte)
+            base += ["--methode", "vlm"]
         tampon = io.StringIO()
         try:
             with contextlib.redirect_stdout(tampon):

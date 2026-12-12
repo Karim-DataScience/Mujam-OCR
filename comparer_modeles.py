@@ -5,9 +5,17 @@ lance les tâches, le décharge, puis écrit un rapport comparatif (comparaison_
 Tâches (--taches, séparées par des virgules) :
   autotest   les 4 pages à vérité terrain (55, 56, 100, 150) en lecture hybride (et/ou --methodes vlm) : score + durée
   relecture  relecture ciblée AVEC réflexion des mots arabes incohérents d'un cache existant (--cache) : corrigés / restants
+  cibles     lecture de l'arabe sur des mots dont la BONNE réponse est connue (benchmark/verite_passe_arabe.json : 119 lectures d'Abdur Rahman jugées
+             sur les images) : on vide l'arabe de ces blocs dans une copie du cache (--cache), chaque modèle le relit (--completer-arabe sans filtre
+             du vérificateur) et on compte les lectures exactes. C'est la comparaison « par relecture qui a des cibles » : elle ne dépend ni du
+             vérificateur ni de ce que l'ancienne extraction avait raté.
   chaine     (option --chainer) les modèles relisent le MÊME cache l'un après l'autre : ce que la combinaison corrige
 
+Pied d'égalité : mets TOUS les modèles à comparer dans le même lancement (--modeles), gemma-4-12b-qat compris : même session, même PDF, même version du
+moteur, mêmes pages ; le rapport indique l'ordre de passage et les dates. Ne compare pas un score d'une autre séance à celui-ci.
+
 Exemples (PowerShell) :
+  python comparer_modeles.py lelivredesprenom0000geof.pdf --modeles "google/gemma-4-12b-qat,qwen/qwen3-vl-8b,allenai/olmocr-2-7b" --taches autotest,cibles --cache sortie_abdur_rahman_dictionary_of_muslim_names --delai-chargement 1800
   python comparer_modeles.py lelivredesprenom0000geof.pdf --modeles "prism-ml/bonsai-27b,google/gemma-4-12b-qat"
   python comparer_modeles.py livre.pdf --modeles "prism-ml/bonsai-27b@16384,google/gemma-4-12b-qat@16384,ornith-1.0-9b@8192" --cache sortie_llm --chainer
   python comparer_modeles.py livre.pdf --modeles "grosmodele@8192#0.6" --simuler          # n'exécute rien, affiche les commandes
@@ -23,11 +31,12 @@ import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 import urllib.request
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 MOTEUR = os.path.join(ICI, "extraire_prenoms_llm.py")
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 # ----------------------------------------------------------------------------- spécification d'un modèle
@@ -331,7 +340,162 @@ def tache_relecture(ex: Executeur, a, mdl: dict, cache_source: str, dossier_sort
     code, _ = ex.lancer(commande_moteur(a, mdl["nom"], dossier_sortie, *opts), sortie_fichier=dossier_sortie.rstrip("/\\") + "_relecture.txt")
     st = _lire_json(os.path.join(dossier_sortie, "relecture_stats.json")) if not ex.simuler else {}
     apres = taux_incoherent(dossier_sortie) if not ex.simuler else {}
-    return {"code": code, "duree_totale_s": round(time.time() - t, 1), "stats": st, "avant": avant, "apres": apres}
+    out = {"code": code, "duree_totale_s": round(time.time() - t, 1), "stats": st, "avant": avant, "apres": apres}
+    if not ex.simuler and avant.get("incoherentes") == 0:
+        out["sans_cible"] = True               # le vérificateur ne signale aucun mot de ce cache : la relecture ne mesure rien (utiliser --taches cibles)
+    return out
+
+
+# ----------------------------------------------------------------------------- tâche « cibles » (relecture avec vérité terrain)
+VERITE_CIBLES = os.path.join(ICI, "benchmark", "verite_passe_arabe.json")
+PROFIL_CIBLES = "abdur_rahman_dictionary_of_muslim_names"       # le livre sur lequel la vérité terrain a été établie
+
+
+def cle_nom(s: str) -> str:
+    """Nom latin réduit à des lettres ASCII minuscules : « Abd-ul-Ahad » -> « abdulahad »."""
+    s = unicodedata.normalize("NFKD", str(s or "").lower())
+    return re.sub(r"[^a-z0-9]", "", "".join(c for c in s if not unicodedata.combining(c)))
+
+
+def norm_arabe(s: str) -> str:
+    """Lettres seules : sans voyelles ni tatwil, alefs unifiés, ى = ي, support de hamza ئ = ي, ؤ = و, hamza isolée retirée, sans espaces.
+    Reprend la tolérance de la vérité terrain (« juste au détail de voyelles / hamza / variante de ya près »)."""
+    s = re.sub(r"[\u064B-\u065F\u0670\u0640\u200e\u200f]", "", str(s or ""))
+    s = re.sub(r"[آأإٱ]", "ا", s).replace("ى", "ي").replace("ئ", "ي").replace("ؤ", "و").replace("ء", "")
+    return re.sub(r"[^\u0621-\u064A]", "", s)
+
+
+def charger_cibles(chemin: str = VERITE_CIBLES) -> list[dict]:
+    d = _lire_json(chemin)
+    return [dict(x) for x in d.get("lectures", []) if x.get("page") and x.get("nom")]
+
+
+def _blocs_du_cache(d: dict) -> list[tuple[int, int, dict]]:
+    return [(i, j, b) for i, e in enumerate(d.get("entrees") or []) for j, b in enumerate(e.get("prenoms") or [])]
+
+
+def apparier_cibles(cibles: list[dict], cache_source: str) -> tuple[list[dict], list[dict]]:
+    """Associe chaque lecture étiquetée à un bloc du cache de l'utilisateur (même page PDF, même nom latin, dans l'ordre de la page ; deux « Abdul Qadir »
+    se suivent donc dans l'ordre). -> (appariées avec leur position `pos` = (entrée, bloc), absentes avec la `raison`)."""
+    ok, ko = [], []
+    pages: dict[int, list[dict]] = {}
+    for c in cibles:
+        pages.setdefault(int(c["page"]), []).append(c)
+    for page, liste in sorted(pages.items()):
+        d = _lire_json(os.path.join(cache_source, "cache", f"p{page:03d}.json"))
+        if not d.get("entrees") or d.get("blanche"):
+            ko += [{**c, "raison": "page absente du cache"} for c in liste]
+            continue
+        if d.get("methode") not in (None, "", "vlm"):
+            ko += [{**c, "raison": f"page lue en méthode « {d.get('methode')} » (la passe arabe ne touche que les pages du modèle de vision seul)"} for c in liste]
+            continue
+        blocs = _blocs_du_cache(d)
+        utilises: set[int] = set()
+        pos = 0
+        for c in sorted(liste, key=lambda x: x.get("entree", 0)):
+            cle = cle_nom(c["nom"])
+            trouve = None
+            for k in list(range(pos, len(blocs))) + list(range(0, pos)):
+                if k in utilises:
+                    continue
+                if any(cle_nom(o) == cle for o in blocs[k][2].get("orthographes") or []):
+                    trouve = k
+                    break
+            if trouve is None:
+                ko.append({**c, "raison": "nom introuvable dans cette page du cache"})
+                continue
+            utilises.add(trouve)
+            pos = trouve + 1
+            ok.append({**c, "pos": (blocs[trouve][0] + 1, blocs[trouve][1] + 1)})
+    return ok, ko
+
+
+def preparer_cache_cibles(cache_source: str, dossier: str, appariees: list[dict]) -> list[int]:
+    """Copie le cache dans `dossier`, puis VIDE l'arabe des blocs ciblés (et les marques d'une passe antérieure) : le modèle comparé part de zéro."""
+    shutil.copytree(cache_source, dossier, dirs_exist_ok=True, ignore=shutil.ignore_patterns("logs", "images", "*.tmp", "passe_arabe*", "relecture_stats.json"))
+    pages = sorted({int(c["page"]) for c in appariees})
+    for page in pages:
+        chemin = os.path.join(dossier, "cache", f"p{page:03d}.json")
+        d = _lire_json(chemin)
+        for c in appariees:
+            if int(c["page"]) == page:
+                i, j = c["pos"]
+                b = d["entrees"][i - 1]["prenoms"][j - 1]
+                b["arabe"] = ""
+                b.pop("valide", None)
+        for cle in ("passe_arabe", "passe_arabe_faite", "propositions_arabe"):
+            d.pop(cle, None)
+        with open(chemin, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=1)
+    return pages
+
+
+def noter_cibles(appariees: list[dict], dossier_sortie: str) -> dict:
+    """Compare les lectures de `passe_arabe.csv` (adoptées ET refusées : le vérificateur ne filtre pas ici) à la vérité terrain.
+    - lectures étiquetées « juste » : exacte = mêmes lettres de base (norm_arabe) ;
+    - lectures étiquetées « fausse » : on ne connaît que l'erreur, pas la bonne lecture -> « erreur reproduite » si le modèle redonne la même,
+      « autre lecture » sinon (à juger sur l'image : rien n'est compté comme juste)."""
+    import csv
+    lues: dict[tuple, dict] = {}
+    chemin = os.path.join(dossier_sortie, "passe_arabe.csv")
+    if os.path.isfile(chemin):
+        with open(chemin, encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f, delimiter=";"):
+                try:
+                    lues[(int(r["page"]), int(r["entree"]), int(r["bloc"]))] = r
+                except (KeyError, ValueError):
+                    continue
+    import difflib
+    detail = []
+    n_j = n_f = exactes = reproduites = non_lues = 0
+    sims = []
+    for c in appariees:
+        r = lues.get((int(c["page"]), *c["pos"]))
+        lecture = (r or {}).get("arabe", "")
+        attendu = c.get("arabe", "")
+        if c.get("juste"):
+            n_j += 1
+            if not lecture:
+                verdict = "non lue"
+                non_lues += 1
+            elif norm_arabe(lecture) == norm_arabe(attendu):
+                verdict = "exacte"
+                exactes += 1
+            else:
+                verdict = "fausse"
+            if lecture:
+                sims.append(difflib.SequenceMatcher(None, norm_arabe(lecture), norm_arabe(attendu)).ratio())
+        else:
+            n_f += 1
+            if not lecture:
+                verdict = "non lue"
+                non_lues += 1
+            elif norm_arabe(lecture) == norm_arabe(attendu):
+                verdict = "erreur reproduite"
+                reproduites += 1
+            else:
+                verdict = "autre lecture (à juger)"
+        detail.append({"page": c["page"], "nom": c["nom"], "attendu": attendu if c.get("juste") else "", "erreur_connue": attendu if not c.get("juste") else "",
+                       "lecture": lecture, "cout": (r or {}).get("cout", ""), "decision": (r or {}).get("decision", ""), "verdict": verdict})
+    return {"testees": len(appariees), "etiquetees_justes": n_j, "exactes": exactes, "pct_exact": round(100 * exactes / n_j, 1) if n_j else None,
+            "sim_moy": round(sum(sims) / len(sims), 3) if sims else None, "etiquetees_fausses": n_f, "erreurs_reproduites": reproduites,
+            "non_lues": non_lues, "detail": detail}
+
+
+def tache_cibles(ex: Executeur, a, mdl: dict, plan: list[dict], dossier_sortie: str) -> dict:
+    pages = preparer_cache_cibles(a.cache, dossier_sortie, plan) if not ex.simuler else sorted({int(c["page"]) for c in plan})
+    cmd = [sys.executable, MOTEUR] + ([a.pdf_cibles] if a.pdf_cibles else []) + [
+        "--cli", "--profil", a.profil_cibles, "--url", a.url, "--modele", mdl["nom"], "--sortie", dossier_sortie,
+        "--completer-arabe", "--seuil-passe2", "99", "--essais", str(a.essais), "--reflexion", a.reflexion, "--budget-reflexion", str(a.budget_reflexion),
+        "--pages", ",".join(str(p) for p in pages)]
+    t = time.time()
+    code, _ = ex.lancer(cmd, sortie_fichier=dossier_sortie.rstrip("/\\") + "_cibles.txt")
+    out = {"code": code, "duree_totale_s": round(time.time() - t, 1), "stats_passe": _lire_json(os.path.join(dossier_sortie, "passe_arabe_stats.json")) if not ex.simuler else {}}
+    if not ex.simuler:
+        out.update(noter_cibles(plan, dossier_sortie))
+        if code:
+            out["erreur"] = _erreur_du_moteur(dossier_sortie.rstrip("/\\") + "_cibles.txt")
+    return out
 
 
 # ----------------------------------------------------------------------------- orchestration
@@ -341,6 +505,19 @@ def comparer(a, ex: Executeur) -> dict:
         erreur_pdf = controler_pdf_autotest(a.pdf)
         if erreur_pdf:
             raise SystemExit("✘ " + erreur_pdf)
+    plan_cibles: list[dict] = []
+    absentes_cibles: list[dict] = []
+    if "cibles" in taches:                                       # idem : savoir AVANT de charger quoi que ce soit s'il y a des cibles
+        if not a.cache or not os.path.isdir(os.path.join(a.cache, "cache")):
+            raise SystemExit("✘ --cache : dossier de sortie existant d'Abdur Rahman (celui qui contient « cache/ »), requis pour la tâche cibles.")
+        toutes = charger_cibles(a.verite)
+        if not toutes:
+            raise SystemExit(f"✘ aucune lecture étiquetée dans « {a.verite} ».")
+        plan_cibles, absentes_cibles = apparier_cibles(toutes, a.cache)
+        if not plan_cibles and not ex.simuler:
+            raise SystemExit("✘ aucune lecture étiquetée ne se retrouve dans ce cache (pages absentes, autre livre ou autre méthode) : la tâche cibles ne mesurerait rien. "
+                             f"Exemple de motif : {absentes_cibles[0]['raison'] if absentes_cibles else 'inconnu'}.")
+        print(f"Cibles : {len(plan_cibles)} lecture(s) étiquetée(s) retrouvée(s) dans le cache sur {len(toutes)} ({len(absentes_cibles)} absentes).")
     lms = a.lms or trouver_lms() or "lms"
     if not ex.simuler and not (a.lms or trouver_lms()):
         raise SystemExit("La commande `lms` (LM Studio) est introuvable. Dans LM Studio : Settings > Developer > « Install the lms CLI », "
@@ -358,7 +535,10 @@ def comparer(a, ex: Executeur) -> dict:
     if "relecture" in taches or a.chainer:
         if not a.cache or not os.path.isdir(os.path.join(a.cache, "cache")):
             raise SystemExit("--cache : dossier de sortie existant (celui qui contient « cache/ »), requis pour la relecture / la chaîne.")
-    rapport: dict = {"version": VERSION, "date": time.strftime("%Y-%m-%d %H:%M"), "pdf": a.pdf, "modeles": {}, "chaine": []}
+    rapport: dict = {"version": VERSION, "date": time.strftime("%Y-%m-%d %H:%M"), "pdf": a.pdf, "modeles": {}, "chaine": [],
+                     "session": {"debut": time.strftime("%Y-%m-%d %H:%M:%S"), "ordre": [m["nom"] for m in modeles], "taches": sorted(taches), "essais": a.essais,
+                                 "reflexion": a.reflexion, "contexte": a.ctx},
+                     "cibles_absentes": [{k: c[k] for k in ("page", "nom", "raison")} for c in absentes_cibles]}
     os.makedirs(a.sortie, exist_ok=True)
     try:
         for mdl in modeles:
@@ -376,6 +556,8 @@ def comparer(a, ex: Executeur) -> dict:
                     r[f"autotest_{meth}"] = tache_autotest(ex, a, mdl, d, meth)
             if "relecture" in taches:
                 r["relecture"] = tache_relecture(ex, a, mdl, a.cache, os.path.join(d, "relecture"))
+            if "cibles" in taches:
+                r["cibles"] = tache_cibles(ex, a, mdl, plan_cibles, os.path.join(d, "cibles"))
             rapport["modeles"][mdl["nom"]] = r
             if not a.garder_charge:
                 ex.lancer([lms, "unload", "--all"])
@@ -399,6 +581,7 @@ def comparer(a, ex: Executeur) -> dict:
     finally:
         if not a.garder_charge and not ex.simuler:
             ex.lancer([lms, "unload", "--all"])
+    rapport["session"]["fin"] = time.strftime("%Y-%m-%d %H:%M:%S")
     ecrire_rapport(rapport, a.sortie)
     return rapport
 
@@ -444,6 +627,30 @@ def rapport_markdown(r: dict) -> str:
             L.append(f"| {nom} | {_cellule(st.get('cibles'))} | {_cellule(st.get('corrigees'))} | {_cellule(st.get('restantes'))} | "
                      f"{_cellule(av.get('pct'))} % → {_cellule(ap.get('pct'))} % | {_cellule(st.get('jetons_reflexion'))} | {_cellule(st.get('duree_s'))} s |")
         L.append("")
+    if any("cibles" in m for m in r["modeles"].values()):
+        L += ["## Relecture sur cibles connues (vérité terrain : Abdur Rahman, lectures jugées sur les images)", "",
+              "L'arabe des blocs ciblés est VIDÉ dans une copie du cache, puis chaque modèle le relit ; aucun filtre du vérificateur (adoptées et refusées comptent).", "",
+              "| Modèle | Cibles testées | Exactes / étiquetées justes | % exact | Similarité moy. | Erreurs connues reproduites | Non lues | Durée |", "|---|---|---|---|---|---|---|---|"]
+        for nom, m in r["modeles"].items():
+            t = m.get("cibles")
+            if not t:
+                continue
+            if t.get("code"):
+                L.append(f"| {nom} | **ÉCHEC (code {t['code']})** : {(t.get('erreur') or 'voir cibles.txt').replace('|', '/')} | — | — | — | — | — | — |")
+                continue
+            L.append(f"| {nom} | {_cellule(t.get('testees'))} | {_cellule(t.get('exactes'))} / {_cellule(t.get('etiquetees_justes'))} | {_cellule(t.get('pct_exact'))} % | "
+                     f"{_cellule(t.get('sim_moy'))} | {_cellule(t.get('erreurs_reproduites'))} / {_cellule(t.get('etiquetees_fausses'))} | {_cellule(t.get('non_lues'))} | "
+                     f"{_cellule(t.get('duree_totale_s'))} s |")
+        if r.get("cibles_absentes"):
+            L += ["", f"{len(r['cibles_absentes'])} lecture(s) étiquetée(s) n'ont pas pu servir de cible (par exemple : p{r['cibles_absentes'][0]['page']} « {r['cibles_absentes'][0]['nom']} » : {r['cibles_absentes'][0]['raison']})."]
+        L += ["", "Limites : vérité terrain lue sur les images par Claude (pas par un arabophone), voyelles ignorées ; une lecture « autre » sur une cible étiquetée fausse n'est PAS comptée juste (à juger sur l'image, voir le JSON).", ""]
+    if any((m.get("relecture") or {}).get("sans_cible") for m in r["modeles"].values()):
+        L += ["> **Relecture sans cible** : le vérificateur ne signale aucun mot incohérent dans ce cache (0 suspect) ; les colonnes « corrigés / restent » ne mesurent rien. "
+              "Utilise `--taches cibles` pour une comparaison avec des cibles.", ""]
+    if r.get("session"):
+        s = r["session"]
+        L += [f"_Session_ : {s.get('debut', '?')} → {s.get('fin', '?')} ; ordre de passage : {' → '.join(s.get('ordre', []))} ; essais {s.get('essais')}, réflexion « {s.get('reflexion')} », contexte {s.get('contexte')}. "
+              "Les modèles d'un même rapport ont tous tourné dans cette session : c'est ce qui rend leurs scores comparables.", ""]
     if r.get("chaine"):
         L += ["## Chaîne (modèles enchaînés sur le même cache)", "", f"Départ : {_cellule((r.get('chaine_avant') or {}).get('pct'))} % incohérents.", "",
               "| Étape | Modèle | Corrigés | Restent | Incohérents après |", "|---|---|---|---|---|"]
@@ -469,7 +676,10 @@ def creer_parser() -> argparse.ArgumentParser:
     ap.add_argument("pdf", nargs="?", default="", help="chemin du PDF (détecté automatiquement s'il est dans le dossier)")
     ap.add_argument("--modeles", default="prism-ml/bonsai-27b,google/gemma-4-12b-qat", help="liste séparée par des virgules : nom[@contexte][#gpu]")
     ap.add_argument("--ctx", type=int, default=16384, help="contexte par défaut (16384 suffit pour la lecture hybride, la page entière et la relecture avec réflexion)")
-    ap.add_argument("--taches", default="autotest,relecture", help="autotest, relecture (virgules)")
+    ap.add_argument("--taches", default="autotest,relecture", help="autotest, relecture, cibles (virgules) ; cibles = relecture avec vérité terrain (Abdur Rahman), à préférer à relecture")
+    ap.add_argument("--verite", default=VERITE_CIBLES, help="vérité terrain de la tâche cibles (défaut : benchmark/verite_passe_arabe.json)")
+    ap.add_argument("--profil-cibles", default=PROFIL_CIBLES, dest="profil_cibles", help="profil du livre de la tâche cibles (défaut : Abdur Rahman)")
+    ap.add_argument("--pdf-cibles", default="", dest="pdf_cibles", help="PDF du livre de la tâche cibles (sinon retrouvé par le profil dans le dossier courant)")
     ap.add_argument("--methodes", default="hybride", help="méthodes de l'autotest : hybride, vlm ou hybride,vlm")
     ap.add_argument("--cache", default="", help="dossier de sortie existant (contenant cache/) servant de base à la relecture")
     ap.add_argument("--chainer", action="store_true", help="en plus : les modèles relisent le même cache à la suite (effet de la combinaison)")

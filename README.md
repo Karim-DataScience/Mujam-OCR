@@ -211,7 +211,7 @@ Codes de sortie : 0 ok · 1 erreur inattendue (trace dans le log) · 2 erreur fa
 - `test_extraire_prenoms_llm.py`, `test_prenoms_tui.py` — tests, sans LM Studio ni GPU
 - `schema_sortie.py` — schéma de sortie v2, clés de jointure, colonnes enrichies et spécifiques, exports, fusion
 - `controle_index.py`, `rubriques.py`, `extraction_native.py` — index imprimé de Geoffroy, rubriques de Hareeri, Haddadou lu dans le texte intégré
-- `comparer_modeles.py` — compare des modèles (autotest, relecture de l'arabe) ; `--lister`, `--delai-chargement`, `--vram-go`
+- `comparer_modeles.py` — compare des modèles (autotest, relecture de l'arabe, tâche `cibles` avec vérité terrain) ; `--lister`, `--delai-chargement`, `--vram-go`
 - `test_schema_sortie.py` — tests du schéma v2 (sans LM Studio ; les tests sur PDF réels s'ignorent si le PDF manque, variable `PRENOMS_PDF_DIR`)
 - `donnees/index_geoffroy.json` — index imprimé de Geoffroy déjà lu par OCR (à copier dans le dossier de sortie)
 - `requirements.txt` — Pillow, NumPy, openpyxl, PyMuPDF, Textual
