@@ -323,6 +323,10 @@ Même session, 119 cibles Abdur : gemma-4-12b-qat 108/111 (97,3 %), qwen3-vl-8b 
 
 Le titre courant ne dit « Males / Females » que p.113-238 ; p.69-111 le genre restait vide. Option de profil `genre_depuis_rubrique` (Hareeri) : complète `genre` d'après la rubrique si le modèle l'a laissé vide (jamais d'écrasement), schéma v2 seulement. RESTE : deux colonnes de Hareeri (preuve à obtenir sur une vraie sortie), genre de Pénoncourt (PDF), puis (B) `--analyser`. CI verte sur v5.9.8.
 
+## 22 duodecies. v5.10.0 — `--analyser` (objectif B, étape 1, 13 déc. 2026)
+
+`--analyser <pdf>` : disposition des pages (1 / 2 colonnes), segments, couche de texte, pages doubles ; écrit `analyse/<nom>_analyse.json` et un profil brouillon `analyse/brouillon_<nom>.json`, SANS modèle. Vérifié sur Hareeri (2 colonnes p.112-237) et Geoffroy (index p.342-438, scan). RESTE de (B) : étapes 2 à 6 du plan (faire décrire les pages par le modèle : début / fin d'entrées, décalage, écritures, champs ; essai sur 3-4 pages ; contrôles automatiques ; une validation humaine), puis protocole leave-one-out. Deux colonnes de Hareeri p.112-237 : lecture par le modèle toujours NON examinée. Fichiers générés dans `analyse/` : à ne pas versionner si le livre est sous droit (ils ne contiennent que des étiquettes de pages, mais le brouillon porte le nom du fichier).
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.

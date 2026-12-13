@@ -17,7 +17,7 @@ Set-Location -LiteralPath $PSScriptRoot
 $env:PYTHONUTF8 = "1"
 
 $groupe = @("test_schema_sortie", "test_profils", "test_revue_manuelle", "test_comparer_modeles", "test_francais", "test_profil_choix",
-            "test_benchmark_arabe", "test_passe_arabe", "test_verif_anglais", "test_pdf_introuvable", "test_controle_pdf", "test_json_repare", "test_devops")
+            "test_benchmark_arabe", "test_passe_arabe", "test_verif_anglais", "test_pdf_introuvable", "test_controle_pdf", "test_json_repare", "test_analyse_pdf", "test_devops")
 
 function Executer([string]$Libelle, [scriptblock]$Bloc) {
     Write-Host "`n=== $Libelle ===" -ForegroundColor Cyan

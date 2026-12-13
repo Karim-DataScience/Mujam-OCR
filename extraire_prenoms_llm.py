@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 from PIL import Image
 
-VERSION = "5.9.9"
+VERSION = "5.10.0"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -3758,6 +3758,9 @@ def creer_parser() -> argparse.ArgumentParser:
                          "cohérentes avec la translittération (cache existant, profils « modèle de vision seul »), puis ré-exporte")
     ap.add_argument("--controle-pdf", action="store_true", dest="controle_pdf",
                     help="compare le cache au texte intégré du PDF (sans LM Studio) : pages absentes, à moitié extraites, ou qui ne correspondent pas au PDF -> controle_pdf.csv")
+    ap.add_argument("--analyser", action="store_true",
+                    help="analyse un PDF SANS profil et sans modèle : disposition des pages (une / deux colonnes), couche de texte, pages doubles ; écrit un profil brouillon "
+                         "dans analyse/ (à relire, compléter, puis copier dans profils/)")
     ap.add_argument("--sans-passe-arabe", action="store_false", dest="passe_arabe_auto",
                     help="ne lance PAS automatiquement la deuxième passe arabe à la fin d'une extraction (elle reste disponible avec --completer-arabe)")
     ap.add_argument("--seuil-passe2", type=float, default=0.2, dest="seuil_passe2",
@@ -4038,6 +4041,9 @@ def main(argv: list[str] | None = None) -> int:
         for p in PR.liste_profils():
             print(f"{p['nom']:44s} {p.get('langue', '?'):2s}  pages {p.get('pages', {}).get('debut', '?')}-{p.get('pages', {}).get('fin') or 'fin'}  {p.get('methode', '')}  {p.get('description', '')}")
         return 0
+    if a.analyser:                                                       # sans profil, sans configuration, sans modèle
+        import analyse_pdf
+        return analyse_pdf.commande(a.pdf)
     if not (a.export or a.statut or a.diagnostic or a.rapport or a.ecrire_config or a.appliquer_corrections):
         a.pdf = trouver_pdf(a.pdf, a.profil)
     try:
