@@ -587,6 +587,27 @@ class TestRubriques(unittest.TestCase):
         carte = RB.carte_depuis_titres(titres)
         self.assertEqual([carte[p] for p in range(1, 7)], ["", "", "noms_d_allah", "noms_d_allah", "islamiques_masculins", "islamiques_masculins"])
 
+    def test_genre_depuis_la_rubrique_seulement_si_le_modele_l_a_laisse_vide(self):
+        """Hareeri p.69-111 (prophètes, compagnons, épouses…) : le titre courant ne dit ni Males ni Females, le modèle laisse le genre vide."""
+        prof = {"nom": "hareeri_dictionary_of_islamic_names", "source": "hareeri", "langue": "en", "champs": ["rubrique"], "genre_depuis_rubrique": True}
+        ctx = {"rubriques": {70: "noms_du_messager", 76: "épouses_du_prophète", 78: "enfants_du_prophète", 60: "noms_d_allah", 90: "participants_de_badr"}}
+        rows = X.exploser([
+            entree([bloc("", ["Ahmad"], "أَحْمَد")], "Praised", page=70, ident=1),
+            entree([bloc("", ["Khadijah"], "خَدِيجَة")], "Wife", page=76, ident=2),
+            entree([bloc("", ["Fatimah"], "فَاطِمَة")], "Child", page=78, ident=3),
+            entree([bloc("", ["Al-Alim"], "الْعَلِيم")], "The All Knower", page=60, ident=4),
+            entree([bloc("FEMININ", ["Umm Waraqah"], "أُمّ وَرَقَة")], "Model dit FEMININ, rubrique masculine", page=90, ident=5)])
+        v = S.lignes_v2(rows, prof, ctx)
+        self.assertEqual([x["genre"] for x in v], ["MASCULIN", "FEMININ", "", "", "FEMININ"])         # la lecture du modèle n'est jamais écrasée
+        sans = S.lignes_v2(rows, {**prof, "genre_depuis_rubrique": False}, ctx)
+        self.assertEqual([x["genre"] for x in sans], ["", "", "", "", "FEMININ"])                     # option désactivée : comportement d'avant
+        self.assertEqual({k: RB.GENRE_DE_RUBRIQUE[k] for k in ("dix_compagnons", "compagnonnes")}, {"dix_compagnons": "MASCULIN", "compagnonnes": "FEMININ"})
+        self.assertNotIn("noms_d_allah", RB.GENRE_DE_RUBRIQUE)
+        self.assertNotIn("enfants_du_prophète", RB.GENRE_DE_RUBRIQUE)
+
+    def test_le_profil_hareeri_active_le_genre_depuis_la_rubrique(self):
+        self.assertTrue(PR.charger("hareeri_dictionary_of_islamic_names").get("genre_depuis_rubrique"))
+
     def test_vrai_pdf_hareeri(self):
         pdf = pdf_de("islamic-names-dictionary") or pdf_de("hareeri")
         if not pdf:

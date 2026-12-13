@@ -319,6 +319,10 @@ Même session, 119 cibles Abdur : gemma-4-12b-qat 108/111 (97,3 %), qwen3-vl-8b 
 
 `comparer_modeles` exigeait le PDF de Geoffroy même pour `cibles` / `relecture` : invisible chez toi (PDF à la racine), fatal sur la CI (aucun PDF dans le dépôt). Corrigé en 1.1.2 + test de non-régression. Règle : tester aussi SANS PDF dans le dossier avant de pousser (déplacer temporairement les PDF) ; v5.9.6 et v5.9.7 restent des tags à CI rouge.
 
+## 22 undecies. v5.9.9 — genre de Hareeri depuis la rubrique (13 déc. 2026)
+
+Le titre courant ne dit « Males / Females » que p.113-238 ; p.69-111 le genre restait vide. Option de profil `genre_depuis_rubrique` (Hareeri) : complète `genre` d'après la rubrique si le modèle l'a laissé vide (jamais d'écrasement), schéma v2 seulement. RESTE : deux colonnes de Hareeri (preuve à obtenir sur une vraie sortie), genre de Pénoncourt (PDF), puis (B) `--analyser`. CI verte sur v5.9.8.
+
 ## 23. Prompt à coller dans la nouvelle discussion (complet : rien à remplacer)
 ```
 Je reprends un projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) avec LM Studio. Je joins extraction_prenoms_llm_v5_9_1.zip : code complet, README.md, REPRISE.md, AUDIT.md, profils/, benchmark/.

@@ -1,30 +1,35 @@
 {
- "source": "hareeri",
- "champs": ["rubrique", "mentions_coran", "référence"],
- "description": "Dictionary of Islamic Names (Hafiz Shaukat Ali Hareeri) : noms d'Allah puis prénoms masculins / féminins, arabe entre parenthèses",
- "motifs_fichier": [
-  "islamic-names-dictionary",
-  "hareeri"
- ],
- "langue": "en",
- "pages": {
-  "debut": 55,
-  "fin": 237
- },
- "decalage_page_imprimee": 0,
- "methode": "vlm",
- "themes": false,
- "titre": "Dictionary of Islamic Names (Hareeri)",
- "mise_en_page": "Entrées : le nom latin en gras (translittération), puis son écriture arabe entre parenthèses, puis la signification en anglais, parfois suivie d'une note entre crochets (« [This attributive Name is mentioned 4 times in the Qur'an…] »). Le titre courant donne la rubrique : « Attributive Names of Allah Almighty » (noms d'Allah), « Islamic Names for the Muslim Males », « … Females ».",
- "regle_genre": "\"MASCULIN\" / \"FEMININ\" d'après le titre courant (Males / Females) ; \"\" pour les noms d'Allah ou sans indication.",
- "exemple": {
-  "orthographes": [
-   "Al-'Alîm"
+  "source": "hareeri",
+  "champs": [
+    "rubrique",
+    "mentions_coran",
+    "référence"
   ],
-  "arabe": "الْعَلِيم",
-  "genre": "",
-  "description": "The All Knower [This attributive Name is mentioned 153 times in the Noble Qur'an.]"
- },
- "notes": "Les pages 1-54 sont l'introduction (prose, pas d'entrées) : la lecture commence à la page 55 (v5.9.6). Les pages de noms d'Allah (≈ 55-130) sont d'un genre différent des prénoms : filtre-les sur la colonne genre vide si besoin. Non traités : pages sur deux colonnes (non décrites dans la mise en page).",
- "nom": "hareeri_dictionary_of_islamic_names"
+  "description": "Dictionary of Islamic Names (Hafiz Shaukat Ali Hareeri) : noms d'Allah puis prénoms masculins / féminins, arabe entre parenthèses",
+  "motifs_fichier": [
+    "islamic-names-dictionary",
+    "hareeri"
+  ],
+  "langue": "en",
+  "pages": {
+    "debut": 55,
+    "fin": 237
+  },
+  "decalage_page_imprimee": 0,
+  "methode": "vlm",
+  "themes": false,
+  "titre": "Dictionary of Islamic Names (Hareeri)",
+  "mise_en_page": "Entrées : le nom latin en gras (translittération), puis son écriture arabe entre parenthèses, puis la signification en anglais, parfois suivie d'une note entre crochets (« [This attributive Name is mentioned 4 times in the Qur'an…] »). Le titre courant donne la rubrique : « Attributive Names of Allah Almighty » (noms d'Allah), « Islamic Names for the Muslim Males », « … Females ».",
+  "regle_genre": "\"MASCULIN\" / \"FEMININ\" d'après le titre courant (Males / Females) ; \"\" pour les noms d'Allah ou sans indication.",
+  "exemple": {
+    "orthographes": [
+      "Al-'Alîm"
+    ],
+    "arabe": "الْعَلِيم",
+    "genre": "",
+    "description": "The All Knower [This attributive Name is mentioned 153 times in the Noble Qur'an.]"
+  },
+  "notes": "Les pages 1-54 sont l'introduction (prose, pas d'entrées) : la lecture commence à la page 55 (v5.9.6). Rubriques réelles (titres courants) : noms d'Allah p.55-67 ; Messager, prophètes, épouses, enfants, compagnons, Badr, compagnonnes p.68-112 ; noms coraniques masculins p.113-138 et féminins p.139-155 ; noms islamiques masculins p.157-199 et féminins p.200-237. Le genre laissé vide par le modèle est complété par celui de la rubrique (« genre_depuis_rubrique », v5.9.9) ; il reste vide pour les noms d'Allah et les enfants du Prophète (fils et filles). Filtre les noms d'Allah sur la colonne rubrique. Non traités : pages sur deux colonnes (non décrites dans la mise en page).",
+  "nom": "hareeri_dictionary_of_islamic_names",
+  "genre_depuis_rubrique": true
 }

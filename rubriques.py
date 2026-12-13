@@ -23,6 +23,16 @@ REGLES = [  # (test sur le titre normalisé, rubrique) — premier qui correspon
 ]
 
 
+# Genre IMPOSÉ par la rubrique (titre courant), quand il ne fait aucun doute : sert à remplir `genre` si le modèle l'a laissé vide
+# (profil avec « genre_depuis_rubrique »). Absent = pas de genre déduit : noms d'Allah ; enfants du Prophète (fils ET filles).
+GENRE_DE_RUBRIQUE = {
+    "noms_du_messager": "MASCULIN", "prophètes": "MASCULIN", "dix_compagnons": "MASCULIN", "martyrs_de_badr": "MASCULIN",
+    "participants_de_badr": "MASCULIN", "compagnons_commandants": "MASCULIN", "coraniques_masculins": "MASCULIN",
+    "islamiques_masculins": "MASCULIN",
+    "épouses_du_prophète": "FEMININ", "compagnonnes": "FEMININ", "coraniques_féminins": "FEMININ", "islamiques_féminins": "FEMININ",
+}
+
+
 def _norm(s: str) -> str:
     s = unicodedata.normalize("NFD", s.lower())
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
