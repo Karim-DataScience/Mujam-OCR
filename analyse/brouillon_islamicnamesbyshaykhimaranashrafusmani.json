@@ -1,0 +1,21 @@
+{
+  "nom": "brouillon_islamicnamesbyshaykhimaranashrafusmani",
+  "source": "islamicnamesbyshaykhimaranashrafusmani",
+  "champs": [],
+  "description": "BROUILLON — IslamicNamesByShaykhImaranAshrafUsmani.pdf (à compléter)",
+  "motifs_fichier": [
+    "islamicnamesbyshaykhimaranashrafusmani"
+  ],
+  "langue": "?",
+  "pages": {
+    "debut": 1,
+    "fin": 0
+  },
+  "decalage_page_imprimee": 0,
+  "methode": "vlm",
+  "themes": false,
+  "titre": "IslamicNamesByShaykhImaranAshrafUsmani",
+  "mise_en_page": "Chaque entrée associe un prénom (souvent en gras, parfois accompagné de son écriture arabe) à sa signification ou définition ; repère le nom, son éventuelle écriture arabe, sa signification, et le genre quand la page l'indique par un titre de section ou une mention. Pages 1-252 (mesuré) : texte sur DEUX colonnes ; lis toute la colonne de gauche, puis toute celle de droite, sans jamais enchaîner une ligne de gauche avec la ligne de droite.",
+  "notes": "BROUILLON généré par --analyser (aucun modèle appelé) : à relire avant usage. Mesuré : 256 pages ; couche de texte sur 0 % des pages (scan sans texte intégré : le contrôle par le texte du PDF ne servira pas) ; pages doubles : 0 % ; pages vides : 73. Segments de disposition : p.1-252 2col ; p.253-256 1col. NON déterminé (à lire sur les pages ou à compléter) : première / dernière page d'entrées (`pages`), décalage de numérotation, langue, écritures présentes, genre (règle), champs spécifiques, exemple. Essaie 3-4 pages (--pages) avant tout traitement complet.",
+  "brouillon": true
+}

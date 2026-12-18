@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 from PIL import Image
 
-VERSION = "5.10.0"
+VERSION = "5.11.0"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -2042,7 +2042,8 @@ def assembler(resultats: dict, nb_bandes: int) -> tuple[list[dict], list[str]]:
     return entrees, avert
 
 
-LATIN_OK = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿŒœ'’ʿʾ‘`\- .]+$")
+# lettres latines, Y COMPRIS les signes de translittération (ā ī ū ḥ ṣ ṭ ẓ, ɣ ɛ berbères) : avant la v5.11.0, « Amīn » était « caracteres_suspects »
+LATIN_OK = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿĀ-ɏɛƐḀ-ỿ\u0300-\u036f'’ʼʻʿʾ‘`\- .]+$")
 INFO_FLAGS_BASE = frozenset({"arabe_sans_voyelles"})
 INFO_FLAGS = set(INFO_FLAGS_BASE)                  # recalculé à chaque lancement : base + « drapeaux_informatifs » du profil
 
@@ -2057,6 +2058,9 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
     valide = bool(b and b.get("valide"))                 # arabe relu et validé / corrigé à la main (revue_manuelle)
     if valide:
         pass
+    elif not ARABE_ATTENDU:
+        if ar:                                           # le document n'imprime pas d'arabe : une lecture est donc inventée
+            f.append("arabe_inattendu")
     elif not ar:
         f.append("arabe_vide")
     else:
@@ -2064,6 +2068,11 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
             f.append("arabe_non_arabe")
         if not re.search(f"[{HARAKAT}]", ar):
             f.append("arabe_sans_voyelles")
+    l2 = (b or {}).get("lecture_2") or {}
+    if ar and l2.get("arabe") and not valide:
+        import schema_sortie as SS
+        if SS.cle_arabe(ar) != SS.cle_arabe(l2["arabe"]):
+            f.append("arabe_desaccord_lecteurs")
     if ar and VA is not None and translit_de(row) and not valide:
         ko, indice = VA.incoherent(translit_de(row), ar)
         if ko:
@@ -2084,7 +2093,7 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
     if len(re.sub(r"[^A-Za-zÀ-ÿ]", "", s)) < 2:
         f.append("prenom_court")
     mixte = bool(re.search(r"\(mixte\)|selon l.usage", d[:120], re.I))        # prénoms mixtes : listés dans les deux genres, ة finale normale
-    if not row["genre"] or (row["genre"] == "MASCULIN" and not mixte and re.sub(f"[{HARAKAT}]+$", "", ar).endswith("ة")):
+    if (not row["genre"] and GENRE_ATTENDU) or (row["genre"] == "MASCULIN" and not mixte and re.sub(f"[{HARAKAT}]+$", "", ar).endswith("ة")):
         f.append("genre_a_verifier")
     if e["partiel"]:
         f.append("page_partielle")
@@ -3121,6 +3130,82 @@ def completer_arabe(cfg: Config, ignorer_marques: bool = True) -> dict:
     return stats
 
 
+# ----------------------------------------------------------------------------
+# DOUBLE LECTURE (v5.11.0) : un 2e modèle relit l'arabe ; seuls les DÉSACCORDS vont à la revue humaine
+# ----------------------------------------------------------------------------
+
+def double_lecture(cfg: Config) -> dict:
+    """cfg.modele = le SECOND lecteur. Écrit dans chaque bloc du cache `lecture_2` = {modele, arabe} ; l'arabe retenu n'est jamais modifié.
+    Comparaison sur les lettres seules (clé_arabe) : un désaccord de voyelles n'est pas détecté."""
+    import schema_sortie as SS
+    stats = {"pages": 0, "blocs": 0, "accords": 0, "desaccords": 0, "non_lus": 0, "pages_douteuses": [], "requetes": 0}
+    if not ARABE_ATTENDU:
+        log("profil sans écriture arabe attendue : pas de double lecture.")
+        return stats
+    a_faire = []
+    for p in cfg.pages:
+        d, _ = lire_cache(cfg, p, 1, tolerer=True)
+        if not d or d.get("blanche") or not d.get("entrees"):
+            continue
+        blocs = [(i, j, b) for i, e in enumerate(d["entrees"]) for j, b in enumerate(e["prenoms"])]
+        cibles = [k for k, (_i, _j, b) in enumerate(blocs, 1) if b.get("arabe") and not b.get("valide")
+                  and (b.get("lecture_2") or {}).get("modele") != cfg.modele]
+        if cibles:
+            a_faire.append((p, d, blocs, cibles))
+    if not a_faire:
+        log(f"double lecture : rien à relire dans « {os.path.join(cfg.sortie, 'cache')} » (cache absent, ou déjà relu par ce modèle).")
+        return stats
+    info = resoudre_modele(cfg)
+    afficher_info(info, cfg)
+    meme = [p for p, d, _b, _c in a_faire if d.get("modele") == info.id]
+    if meme:
+        log(f"  {len(meme)} page(s) extraites par « {info.id} » lui-même : ignorées (un modèle ne peut pas se contrôler). Donne un AUTRE modèle à --modele.", "WARN")
+        a_faire = [t for t in a_faire if t[0] not in meme]
+    etat = Etat(cfg, info, None)
+    for p, d, blocs, cibles in a_faire:
+        if etat.stop.is_set():
+            break
+        ident = id_chunk(p, 1, 1)
+        png, _encre = preparer_image(cfg, p, 1)
+        noms = [" / ".join(b.get("orthographes") or ["?"]) for _i, _j, b in blocs]
+        try:
+            rep = appeler_llm(cfg, info, png, PROMPT_PASSE_ARABE, texte_passe_arabe(noms), temperature=0.1, top_p=0.8,
+                              max_tokens=max(300, 120 + 45 * len(blocs)), penser=False, budget=etat.budget(False), stop=etat.stop, suivi=None, pas_suivi=0)
+        except (ErreurReflexion, ErreurLLM) as e:
+            log(f"  {ident} double lecture : {e}", "WARN")
+            continue
+        if rep["abandon"] == "interruption":
+            raise Interrompu()
+        _garde_silence(etat, rep, ident)
+        _journaliser_essai(ident + "-double-lecture", 1, False, 0.1, 0.8, etat, rep, png)
+        stats["requetes"] += 1
+        lus = {}
+        for k, v in lignes_numerotees(rep["content"]).items():
+            v = nettoyer_arabe(v)
+            if SS.cle_arabe(v) and not re.search(r"[A-Za-z0-9]", v):
+                lus[k] = v
+        compares = [(k, SS.cle_arabe(blocs[k - 1][2]["arabe"]) == SS.cle_arabe(lus[k])) for k in cibles if k in lus]
+        stats["pages"] += 1
+        stats["blocs"] += len(cibles)
+        stats["non_lus"] += len(cibles) - len(compares)
+        accords = sum(ok for _k, ok in compares)
+        if len(compares) >= 4 and accords / len(compares) < 0.3:     # réponse décalée ou inventée : ne pas noyer la revue
+            stats["pages_douteuses"].append(p)
+            log(f"  {ident} : seulement {accords}/{len(compares)} accords, lecture du 2e modèle écartée (page à regarder)", "WARN")
+            continue
+        for k, _ok in compares:
+            blocs[k - 1][2]["lecture_2"] = {"modele": cfg.modele, "arabe": lus[k]}
+        stats["accords"] += accords
+        stats["desaccords"] += len(compares) - accords
+        if compares:
+            ecrire_atomique(chemin_cache(cfg, p, 1), json.dumps(d, ensure_ascii=False, indent=1))
+        log(f"  {ident} : {len(cibles)} mot(s), {accords} accord(s), {len(compares) - accords} désaccord(s), {len(cibles) - len(compares)} non lu(s)")
+    ecrire_atomique(os.path.join(cfg.sortie, "double_lecture_stats.json"), json.dumps({"modele": cfg.modele, **stats}, ensure_ascii=False, indent=1))
+    log(f"DOUBLE LECTURE : {stats['accords']} accord(s), {stats['desaccords']} désaccord(s), {stats['non_lus']} non lu(s) sur {stats['blocs']} mot(s) ; "
+        f"pages écartées : {','.join(map(str, stats['pages_douteuses'])) or 'aucune'}. Un mot non lu n'est PAS vérifié.")
+    return stats
+
+
 def passe_arabe_auto(cfg: Config, resultats: dict) -> dict:
     """Fin d'extraction : complète l'arabe des blocs restés vides (voir completer_arabe), puis recharge dans `resultats` les pages modifiées pour que l'export
     les contienne. Ne s'applique qu'aux profils qui attendent de l'arabe, découpe 1 ; une page déjà tentée n'est pas redemandée. Ne lève jamais : un échec
@@ -3231,7 +3316,7 @@ def _page_alignee(lec, entrees: list) -> bool:
             and all(len(le.blocs) == len(e["prenoms"]) for le, e in zip(lec.entrees, entrees, strict=True)))
 
 
-def exporter_problemes(cfg: Config, inclure_voyelles: bool = False) -> str:
+def exporter_problemes(cfg: Config, inclure_voyelles: bool = False, desaccords_seulement: bool = False) -> str:
     """Écrit <sortie>/problemes/{problemes.html, problemes.csv, images/} : recadrages du mot arabe et de la tête pour chaque mot signalé."""
     import lecture_hybride as LH
     import revue_manuelle as RM
@@ -3241,6 +3326,8 @@ def exporter_problemes(cfg: Config, inclure_voyelles: bool = False) -> str:
         if d and d.get("entrees") and not d.get("blanche") and not (d.get("methode") == "local" and d.get("raison") != "rescue"):
             pages[p] = d
     problemes = RM.lister_problemes(pages, parse_description, VA, HARAKAT, inclure_voyelles)
+    if desaccords_seulement:
+        problemes = [pb for pb in problemes if pb["categorie"] == "desaccord"]
     dossier = os.path.join(cfg.sortie, "problemes")
     dossier_img = os.path.join(dossier, "images")
     os.makedirs(dossier_img, exist_ok=True)
@@ -3277,9 +3364,19 @@ def exporter_problemes(cfg: Config, inclure_voyelles: bool = False) -> str:
                 pb["image_tete"] = f"images/{pb['id']}_tete.png"
                 pb["_b64_tete"] = RM._b64(png)
                 ecrire_atomique_octets(os.path.join(dossier, pb["image_tete"]), png)
+    images_page = {}                                          # mot sans recadrage : la page entière, pour relire sans ouvrir le PDF
+    for p in sorted({pb["page"] for pb in problemes if not pb["image_arabe"]}):
+        try:
+            png, _encre = preparer_image(cfg, p, 1)
+        except Exception as e:                                # noqa: BLE001 : la revue reste utilisable sans l'image
+            log(f"  p{p:03d} : image de page indisponible ({type(e).__name__})", "WARN")
+            continue
+        images_page[p] = f"images/page_{p:03d}.png"
+        ecrire_atomique_octets(os.path.join(dossier, images_page[p]), png)
     lignes = [{"id": pb["id"], "page_pdf": pb["page"], "page_imprimee": pb["page"] - PAGE_OFFSET, "prenom_fr": pb["prenom_fr"],
                "translittération": pb["translit"], "arabe_actuel": pb["arabe"], "categorie": pb["categorie"], "indice": pb["indice"],
                "image_arabe": pb["image_arabe"], "image_tete": pb["image_tete"], "arabe_corrige": "", "translit_corrigee": "", "valide": "",
+               "image_page": images_page.get(pb["page"], ""),
                "_b64_arabe": pb["_b64_arabe"], "_b64_tete": pb["_b64_tete"]} for pb in problemes]
     RM.ecrire_csv(os.path.join(dossier, "problemes.csv"), lignes)
     ecrire_atomique(os.path.join(dossier, "problemes.html"), RM.page_html(lignes, "Revue des mots arabes"))
@@ -3559,13 +3656,15 @@ def completer_pages(cfg: Config) -> list[int]:
 # ============================================================================
 
 PROFIL_HISTORIQUE = "geoffroy_livre_des_prenoms_arabes"
+GENRE_ATTENDU = True            # le document imprime le genre (profil : "genre_attendu": false quand il ne le donne jamais)
 PROFIL_COURANT: dict | None = None   # profil appliqué (schéma de sortie v2 : source et colonnes propres au document) ; None = Livre des prénoms arabes
 ARABE_ATTENDU = True            # le document donne l'écriture arabe de chaque nom (profil : "arabe_attendu": false pour le désactiver)
 
 
 def reinitialiser_profil() -> None:
     """Remet les réglages globaux propres à un document à leurs valeurs historiques (Livre des prénoms arabes)."""
-    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, PROFIL_COURANT
+    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, GENRE_ATTENDU, PROFIL_COURANT
+    GENRE_ATTENDU = True
     PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, PROFIL_COURANT = PAGE_OFFSET_DEFAUT, True, EXEMPLE_DESC_DEFAUT, True, None
 
 
@@ -3573,10 +3672,11 @@ def appliquer_profil(profil: dict, a, args: list[str]) -> None:
     """Applique un profil (profils/*.json) : décalage de pagination, thèmes, exemple du prompt, et, SI L'UTILISATEUR NE LES A PAS DONNÉS, pages, méthode et dossier de sortie.
     Le prompt du profil est posé par main() après construire_cfg (cfg.prompt)."""
     import profils as PR
-    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, PROFIL_COURANT
+    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, GENRE_ATTENDU, PROFIL_COURANT
     reinitialiser_profil()
     PROFIL_COURANT = profil
     ARABE_ATTENDU = bool(profil.get("arabe_attendu", True))                                     # sinon un profil sans « exemple » hériterait de celui d'avant (TUI : on change de document sans relancer)
+    GENRE_ATTENDU = bool(profil.get("genre_attendu", True))
     PAGE_OFFSET = int(profil.get("decalage_page_imprimee", PAGE_OFFSET))
     THEMES_ACTIFS = bool(profil.get("themes", False))
     ex = (profil.get("exemple") or {}).get("description")
@@ -3620,7 +3720,7 @@ def choisir_profil(a, args: list[str]) -> dict | None:
         p = PR.detecter(a.pdf)
         if p:
             return p
-        if os.path.isfile(a.pdf) and (a.autotest or a.relire_arabe or a.completer_arabe or a.relire_tetes or a.relire_corps or a.completer_pages or a.exporter_problemes or a.controle_pdf or not a.export):
+        if os.path.isfile(a.pdf) and (a.autotest or a.relire_arabe or a.completer_arabe or a.relire_tetes or a.relire_corps or a.completer_pages or a.double_lecture or a.exporter_problemes or a.controle_pdf or not a.export):
             log(f"aucun profil ne correspond à « {os.path.basename(a.pdf)} » : profil « generique » (le modèle lit chaque page entière). "
                 "Crée profils/mon_document.json (voir profils/generique.json) et choisis-le avec --profil.", "WARN")
             return PR.charger(PR.PROFIL_GENERIQUE)
@@ -3778,6 +3878,12 @@ def creer_parser() -> argparse.ArgumentParser:
     ap.add_argument("--inclure-voyelles", action="store_true", dest="inclure_voyelles", help="avec --exporter-problemes : ajoute aussi les mots sans voyelles")
     ap.add_argument("--appliquer-corrections", default="", dest="appliquer_corrections", metavar="FICHIER",
                     help="applique corrections.csv (issu de problemes.html ou de problemes.csv) au cache, puis ré-exporte")
+    ap.add_argument("--double-lecture", action="store_true", dest="double_lecture",
+                    help="le modèle donné par --modele RELIT l'arabe du cache (2e lecteur) ; les désaccords sont signalés pour la revue, rien n'est remplacé")
+    ap.add_argument("--desaccords-seulement", action="store_true", dest="desaccords_seulement",
+                    help="avec --exporter-problemes : seulement les désaccords entre les deux lecteurs")
+    ap.add_argument("--exporter-rag", nargs="?", const=".", default=None, metavar="DOSSIER", dest="exporter_rag",
+                    help="depuis les documents exportés sous DOSSIER : fusion/rag_entrees.jsonl (une entrée par ligne) et fusion/entites.jsonl (pivot : arabe)")
     ap.add_argument("--autotest", action="store_true", help="traite 4 pages et compare à la vérité terrain")
     ap.add_argument("--statut", action="store_true", help="état du cache (pages faites / à faire / périmées), sans LM Studio")
     ap.add_argument("--export", action="store_true", help="régénère CSV/JSON/Excel depuis le cache, sans LM Studio")
@@ -4036,6 +4142,16 @@ def main(argv: list[str] | None = None) -> int:
             print("ERREUR : la fusion ne contient aucune ligne.", file=sys.stderr)
             return 1
         return 0
+    if getattr(a, "exporter_rag", None) is not None:
+        import export_rag
+        try:
+            res = export_rag.exporter(a.exporter_rag)
+        except ValueError as e:
+            print(f"ERREUR : {e}", file=sys.stderr)
+            return 2
+        print("Export RAG : " + json.dumps(res["resume"], ensure_ascii=False))
+        print("Fichiers : " + res["entrees"] + " | " + res["entites"])
+        return 0
     if a.lister_profils:
         import profils as PR
         for p in PR.liste_profils():
@@ -4066,7 +4182,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.rapport:
         log(f"rapport de debug : {creer_rapport(cfg, chemin_cfg)}")
         return 0
-    mode = "diagnostic" if a.diagnostic else "autotest" if a.autotest else "relecture" if a.relire_arabe or a.completer_arabe or a.relire_tetes or a.relire_corps else "problemes" if a.exporter_problemes else "corrections" if a.appliquer_corrections else "statut" if a.statut else "export" if a.export else "extraction"
+    mode = "diagnostic" if a.diagnostic else "autotest" if a.autotest else "relecture" if a.relire_arabe or a.completer_arabe or a.relire_tetes or a.relire_corps or a.double_lecture else "problemes" if a.exporter_problemes else "corrections" if a.appliquer_corrections else "statut" if a.statut else "export" if a.export else "extraction"
     JOURNAL.ouvrir(os.path.join(cfg.sortie, "logs"), mode, cfg.log_niveau)
     log(f"journal : {JOURNAL.chemin}")
     journaliser_demarrage(mode, argv, cfg)
@@ -4089,7 +4205,7 @@ def main(argv: list[str] | None = None) -> int:
             autotest(cfg)
             return 0
         if a.exporter_problemes:
-            exporter_problemes(cfg, a.inclure_voyelles)
+            exporter_problemes(cfg, a.inclure_voyelles, a.desaccords_seulement)
             return 0
         if a.appliquer_corrections:
             appliquer_corrections_cli(cfg, a.appliquer_corrections)
@@ -4112,6 +4228,9 @@ def main(argv: list[str] | None = None) -> int:
                 sys.exit(2)
             ecrire_atomique(os.path.join(cfg.sortie, "passe_arabe_stats.json"), json.dumps({"modele": cfg.modele, "seuil": cfg.seuil_passe2, **st_p2}, ensure_ascii=False, indent=1))
             cfg.sans_llm = True                                # ré-export depuis le cache (passe arabe comprise)
+        if a.double_lecture:
+            double_lecture(cfg)
+            cfg.sans_llm = True                                # ré-export depuis le cache : drapeaux de désaccord compris
         rows, infos, avert = run_pipeline(cfg)
         if cfg.fatal and not rows:
             sys.exit(2)                                        # rien à exporter

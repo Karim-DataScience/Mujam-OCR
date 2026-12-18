@@ -1,0 +1,21 @@
+{
+  "nom": "brouillon_ledictionnairede0000peno_1",
+  "source": "ledictionnairede0000peno_1",
+  "champs": [],
+  "description": "BROUILLON — ledictionnairede0000peno_1.pdf (à compléter)",
+  "motifs_fichier": [
+    "ledictionnairede0000peno_1"
+  ],
+  "langue": "?",
+  "pages": {
+    "debut": 1,
+    "fin": 0
+  },
+  "decalage_page_imprimee": 0,
+  "methode": "vlm",
+  "themes": false,
+  "titre": "ledictionnairede0000peno_1",
+  "mise_en_page": "Chaque entrée associe un prénom (souvent en gras, parfois accompagné de son écriture arabe) à sa signification ou définition ; repère le nom, son éventuelle écriture arabe, sa signification, et le genre quand la page l'indique par un titre de section ou une mention.",
+  "notes": "BROUILLON généré par --analyser (aucun modèle appelé) : à relire avant usage. Mesuré : 244 pages ; couche de texte sur 97 % des pages ; pages doubles : 0 % ; pages vides : 17. Segments de disposition : p.1-244 1col. NON déterminé (à lire sur les pages ou à compléter) : première / dernière page d'entrées (`pages`), décalage de numérotation, langue, écritures présentes, genre (règle), champs spécifiques, exemple. Essaie 3-4 pages (--pages) avant tout traitement complet.",
+  "brouillon": true
+}

@@ -15,8 +15,10 @@ import io
 import re
 import time
 
+from schema_sortie import cle_arabe
+
 CATEGORIES = {"incoherent": "incohérent avec la translittération", "vide": "aucune lecture", "non_arabe": "caractères non arabes",
-              "sans_voyelles": "sans voyelles"}
+              "sans_voyelles": "sans voyelles", "desaccord": "les deux lecteurs ne sont pas d'accord"}
 OUI = {"1", "x", "oui", "o", "true", "vrai", "ok", "y", "yes"}
 
 
@@ -56,6 +58,9 @@ def lister_problemes(cache_pages: dict, parse_description, VA, harakat: str, inc
                 if b.get("valide"):
                     continue
                 c = classer(translit, b.get("arabe", ""), VA, harakat, inclure_voyelles)
+                l2 = (b.get("lecture_2") or {}).get("arabe", "")
+                if l2 and b.get("arabe") and cle_arabe(l2) != cle_arabe(b["arabe"]):
+                    c = "desaccord", 7.0, f"2e lecteur : {l2}" + (f" ; {c[2]}" if c else "")
                 if c:
                     res.append({"id": identifiant(page, i, j), "page": page, "i": i, "j": j, "categorie": c[0], "cout": c[1], "indice": c[2],
                                 "prenom_fr": " / ".join(b.get("orthographes", [])), "translit": translit, "arabe": b.get("arabe", "")})
@@ -91,6 +96,8 @@ def page_html(lignes: list[dict], titre: str) -> str:
     for r in lignes:
         i = html.escape(r["id"])
         img_a = f'<img class="ar" src="{r["_b64_arabe"]}" alt="mot arabe">' if r.get("_b64_arabe") else '<div class="aucune">recadrage indisponible (mise en page différente du cache) : voir la page {} du PDF</div>'.format(r["page_pdf"])
+        if r.get("image_page") and not r.get("_b64_arabe"):
+            img_a += f' <a href="{html.escape(r["image_page"])}" target="_blank">ouvrir l\'image de la page</a>'
         img_t = f'<img class="tete" src="{r["_b64_tete"]}" alt="tête">' if r.get("_b64_tete") else ""
         cartes.append(f'''<section class="carte" data-id="{i}">
 <header><b>{i}</b> · page PDF {r["page_pdf"]} (imprimée {r["page_imprimee"]}) · <span class="cat {html.escape(r["categorie"])}">{html.escape(CATEGORIES.get(r["categorie"], r["categorie"]))}</span></header>

@@ -31,5 +31,6 @@
   },
   "notes": "Les pages 1-54 sont l'introduction (prose, pas d'entrées) : la lecture commence à la page 55 (v5.9.6). Rubriques réelles (titres courants) : noms d'Allah p.55-67 ; Messager, prophètes, épouses, enfants, compagnons, Badr, compagnonnes p.68-112 ; noms coraniques masculins p.113-138 et féminins p.139-155 ; noms islamiques masculins p.157-199 et féminins p.200-237. Le genre laissé vide par le modèle est complété par celui de la rubrique (« genre_depuis_rubrique », v5.9.9) ; il reste vide pour les noms d'Allah et les enfants du Prophète (fils et filles). Filtre les noms d'Allah sur la colonne rubrique. Non traités : pages sur deux colonnes (non décrites dans la mise en page).",
   "nom": "hareeri_dictionary_of_islamic_names",
-  "genre_depuis_rubrique": true
+  "genre_depuis_rubrique": true,
+  "drapeaux_informatifs": ["sans_point_final", "description_courte"]
 }

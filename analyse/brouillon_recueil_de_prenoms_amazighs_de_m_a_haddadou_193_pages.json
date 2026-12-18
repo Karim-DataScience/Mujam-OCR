@@ -1,0 +1,21 @@
+{
+  "nom": "brouillon_recueil_de_prenoms_amazighs_de_m_a_haddadou_193_pages",
+  "source": "recueil_de_prenoms_amazighs_de_m_a_haddadou_193_pages",
+  "champs": [],
+  "description": "BROUILLON — Recueil de prénoms Amazighs de M.A HADDADOU - 193 pages.pdf (à compléter)",
+  "motifs_fichier": [
+    "recueil_de_prenoms_amazighs_de_m_a_haddadou_193_pages"
+  ],
+  "langue": "?",
+  "pages": {
+    "debut": 1,
+    "fin": 0
+  },
+  "decalage_page_imprimee": 0,
+  "methode": "vlm",
+  "themes": false,
+  "titre": "Recueil de prénoms Amazighs de M.A HADDADOU - 193 pages",
+  "mise_en_page": "Chaque entrée associe un prénom (souvent en gras, parfois accompagné de son écriture arabe) à sa signification ou définition ; repère le nom, son éventuelle écriture arabe, sa signification, et le genre quand la page l'indique par un titre de section ou une mention. Pages 27-30, 87-94, 110-113, 159-165, 175-193 (mesuré) : texte sur DEUX colonnes ; lis toute la colonne de gauche, puis toute celle de droite, sans jamais enchaîner une ligne de gauche avec la ligne de droite.",
+  "notes": "BROUILLON généré par --analyser (aucun modèle appelé) : à relire avant usage. Mesuré : 193 pages ; couche de texte sur 100 % des pages ; pages doubles : 0 % ; pages vides : 0. Segments de disposition : p.1-26 1col ; p.27-30 2col ; p.31-86 1col ; p.87-94 2col ; p.95-109 1col ; p.110-113 2col ; p.114-158 1col ; p.159-165 2col ; p.166-174 1col ; p.175-193 2col. NON déterminé (à lire sur les pages ou à compléter) : première / dernière page d'entrées (`pages`), décalage de numérotation, langue, écritures présentes, genre (règle), champs spécifiques, exemple. Essaie 3-4 pages (--pages) avant tout traitement complet.",
+  "brouillon": true
+}

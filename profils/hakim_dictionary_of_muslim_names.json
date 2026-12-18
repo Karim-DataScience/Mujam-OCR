@@ -1,4 +1,6 @@
 {
+ "genre_attendu": false,
+ "drapeaux_informatifs": ["sans_point_final", "description_courte"],
  "source": "hakim",
  "champs": [],
  "description": "A Dictionary of Muslim Names (Hakim) : tableau à 4 colonnes soulignées Nom | variante | sens | arabe",

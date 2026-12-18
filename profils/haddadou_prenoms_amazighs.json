@@ -1,4 +1,5 @@
 {
+ "arabe_attendu": false,
  "source": "haddadou",
  "champs": ["numéro_imprimé", "racine", "source_langue", "lecture_probable", "sens", "remarques"],
  "extraction_native": "haddadou",
