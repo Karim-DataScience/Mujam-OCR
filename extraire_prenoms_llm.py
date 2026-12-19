@@ -57,7 +57,7 @@ from dataclasses import asdict, dataclass, field
 import numpy as np
 from PIL import Image
 
-VERSION = "5.11.0"
+VERSION = "5.11.1"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -3007,7 +3007,10 @@ def completer_arabe(cfg: Config, ignorer_marques: bool = True) -> dict:
     # le PDF est-il bien celui du cache ? (cas réel : un PDF mémorisé en configuration, celui d'un AUTRE livre, avait été utilisé -> 155 blocs « non lus »)
     doc_pdf = None
     try:
-        import fitz
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            import fitz
         doc_pdf = fitz.open(cfg.pdf)
     except Exception:                                                # noqa: BLE001 : fichier illisible -> pas de contrôle (l'erreur viendra de preparer_image)
         doc_pdf = None
@@ -3237,7 +3240,10 @@ def controle_pdf(cfg: Config) -> list[dict]:
     médiane 0,88 ; une page à 0,04 = demi-page manquante (page de droite d'un double page). Verdicts : « ok », « à vérifier » (couverture < 0,7), « contenu manquant »
     (couverture < 0,5), « noms non retrouvés » (précision < 0,3 : à regarder ; souvent une couche OCR mal structurée, ex. Treasury p25 et p37 ; si c'est le cas de plus de la moitié
     des pages, c'est le mauvais PDF), « absente du cache », « aucune entrée » (introduction, annexes ?), « non évaluable »."""
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        import fitz
 
     def norm(x: str) -> str:
         return re.sub(r"[^a-z0-9]", "", x.lower())
@@ -3690,7 +3696,10 @@ def appliquer_profil(profil: dict, a, args: list[str]) -> None:
             fin = int(pages["fin"])
             if fin <= 0 and a.pdf and os.path.isfile(a.pdf):
                 try:
-                    import fitz
+                    try:
+                        import pymupdf as fitz
+                    except ImportError:
+                        import fitz
                     with fitz.open(a.pdf) as doc:
                         fin = len(doc)
                 except Exception:  # noqa: BLE001 ; PDF illisible : l'erreur sera signalée plus loin

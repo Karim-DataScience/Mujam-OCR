@@ -15,7 +15,6 @@ from schema_sortie import cle_prenom
 
 RE_ENTREE = re.compile(r"^\s*(\d{4})\s*[-/]+\s*(.*?)\s*$")
 RE_NUMERO_PAGE = re.compile(r"^\d{1,3}$")
-RE_INDEX = re.compile(r"^\s*(\S+?),\s*((?:msc|f[ée]m)\.(?:,\s*(?:msc|f[ée]m)\.)?)\s*,\s*(\d{1,4})\s*$")
 
 
 def _est_racine(ligne: str) -> bool:
@@ -127,7 +126,10 @@ def statistiques(entrees: list[dict], index: dict | None) -> dict:
 
 def extraire_haddadou(pdf: str, debut: int, fin: int, index_pages: tuple[int, int] | None = None, decalage_page: int = 1):
     """Lit le PDF (texte intégré) -> (lignes internes, statistiques). index_pages = (pdf_debut, pdf_fin) de l'index final, pour le recoupement."""
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:   # anciennes versions de PyMuPDF
+        import fitz
     with fitz.open(pdf) as doc:
         pages = [(p, doc[p - 1].get_text("text")) for p in range(debut, min(fin, len(doc)) + 1)]
         idx_txt = [doc[p - 1].get_text("text", sort=True) for p in range(index_pages[0], min(index_pages[1], len(doc)) + 1)] if index_pages else []

@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 
 from schema_sortie import cle_arabe, cle_prenom
 
@@ -100,7 +101,10 @@ def charger(chemin: str) -> Index:
 
 def _ocr_page(doc, numero: int, lang: str, tesseract: str, env: dict, dpi: int = 300) -> str:
     import cv2
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:   # anciennes versions de PyMuPDF
+        import fitz
     import numpy as np
     pix = doc[numero - 1].get_pixmap(dpi=dpi, colorspace=fitz.csGRAY)
     img = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
@@ -115,7 +119,7 @@ def _ocr_page(doc, numero: int, lang: str, tesseract: str, env: dict, dpi: int =
     texte = []
     for a, b in ((0.05, 0.52), (0.50, 0.97)):
         crop = np.ascontiguousarray(out[int(H * 0.08):int(H * 0.95), int(W * a):int(W * b)])
-        tmp = os.path.join(os.environ.get("TMPDIR", "/tmp") if os.name != "nt" else os.environ.get("TEMP", "."), f"_idx_{os.getpid()}.png")
+        tmp = os.path.join(tempfile.gettempdir(), f"_idx_{os.getpid()}.png")
         cv2.imwrite(tmp, crop)
         r = subprocess.run([tesseract, tmp, "-", "-l", lang, "--psm", "6"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         texte.append(r.stdout)
@@ -128,7 +132,10 @@ def _ocr_page(doc, numero: int, lang: str, tesseract: str, env: dict, dpi: int =
 
 def construire(pdf: str, plages: dict, sortie_json: str, tesseract: str = "tesseract", tessdata: str = "", progres=None) -> Index:
     """OCR des pages d'index. plages = {"fr": [pdf_debut, pdf_fin], "ar": [pdf_debut, pdf_fin]} (pages PDF, 1 = première). Écrit sortie_json."""
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:   # anciennes versions de PyMuPDF
+        import fitz
     env = dict(os.environ)
     if tessdata:
         env["TESSDATA_PREFIX"] = tessdata

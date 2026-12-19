@@ -48,7 +48,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("pdf")
     ap.add_argument("--tesseract", default="")
     a = ap.parse_args(argv)
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:   # anciennes versions de PyMuPDF
+        import fitz
     exe = trouver_tesseract(a.tesseract)
     pages = []
     with fitz.open(a.pdf) as doc:

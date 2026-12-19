@@ -701,7 +701,10 @@ class TestNatif(unittest.TestCase):
         self.assertEqual(st["sans_genre"], 0)
 
     def test_pdf_sans_texte_refuse(self):
-        import fitz
+        try:
+            import pymupdf as fitz
+        except ImportError:   # anciennes versions de PyMuPDF
+            import fitz
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         chemin = os.path.join(tmp, "vide.pdf")

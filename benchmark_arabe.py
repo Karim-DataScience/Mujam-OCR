@@ -483,7 +483,7 @@ def dossier_ascii(dossier: str) -> str:
     for base in (tempfile.gettempdir(), os.environ.get("PUBLIC", ""), os.environ.get("ALLUSERSPROFILE", "")):
         if not base or not base.isascii():
             continue
-        cible = os.path.join(base, "tessdata_arabe", hashlib.md5(dossier.encode("utf-8")).hexdigest()[:8])
+        cible = os.path.join(base, "tessdata_arabe", hashlib.md5(dossier.encode("utf-8"), usedforsecurity=False).hexdigest()[:8])
         try:
             os.makedirs(cible, exist_ok=True)
             for nom in os.listdir(dossier):

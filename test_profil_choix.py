@@ -9,7 +9,10 @@ import shutil
 import tempfile
 import unittest
 
-import fitz
+try:
+    import pymupdf as fitz
+except ImportError:   # anciennes versions de PyMuPDF
+    import fitz
 
 import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
 import extraire_prenoms_llm as X

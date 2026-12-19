@@ -167,21 +167,6 @@ def resoudre_modele(nom: str, locaux: list[dict]) -> tuple[str, bool, int]:
     return (ch["cle"], True, ch["taille"]) if ch else (nom, False, 0)
 
 
-def cle_modele(ex: Executeur, lms: str, nom: str) -> str:
-    """Identifiant exact pour `lms load` : le nom donné, ou la clé du modèle téléchargé qui le contient (lms ls --json)."""
-    code, out = ex.lancer([lms, "ls", "--json"])
-    if code != 0 or ex.simuler:
-        return nom
-    try:
-        data = json.loads(out[out.index("["):out.rindex("]") + 1])
-    except ValueError:
-        return nom
-    cles = [str(d.get("modelKey") or d.get("path") or "") for d in data if isinstance(d, dict) and d.get("type", "llm") in ("llm", "vlm")]
-    exact = [c for c in cles if c.lower() == nom.lower()]
-    flou = [c for c in cles if nom.lower().split("/")[-1] in c.lower()]
-    return (exact or flou or [nom])[0]
-
-
 def charger(ex: Executeur, lms: str, mdl: dict, url: str, delai: int = 900, vram_go: float = 12.0) -> dict:
     """Décharge tout, charge `mdl` avec son contexte, attend qu'il soit servi.
     -> {'ok', 'duree_s', 'cle', 'message', 'avertissements'}. Le nom est vérifié AVANT de décharger quoi que ce soit ; le délai de `lms load`

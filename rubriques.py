@@ -75,7 +75,10 @@ def carte_depuis_titres(titres: dict[int, str], premiere: str = "noms_d_allah") 
 
 def construire(pdf: str, debut: int, fin: int) -> dict[int, str]:
     """Lit le titre courant de chaque page (texte intégré du PDF) et renvoie {page_pdf: rubrique}. {} si le PDF n'a pas de texte."""
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:   # anciennes versions de PyMuPDF
+        import fitz
     titres = {}
     with fitz.open(pdf) as doc:
         for p in range(max(1, debut), min(fin, len(doc)) + 1):

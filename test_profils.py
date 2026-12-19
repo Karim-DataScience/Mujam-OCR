@@ -18,7 +18,10 @@ from test_extraire_prenoms_llm import FauxLMStudio
 
 
 def faux_pdf(chemin: str, pages: int = 3) -> None:
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:   # anciennes versions de PyMuPDF
+        import fitz
     doc = fitz.open()
     for i in range(pages):
         p = doc.new_page()

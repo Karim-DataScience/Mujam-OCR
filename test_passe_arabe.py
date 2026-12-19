@@ -308,7 +308,10 @@ class TestPasseAuto(Base):
 
 def faire_pdf(chemin, textes):
     """PDF avec une couche de texte : textes[i] = texte de la page i+1 ('' = page sans texte intégré)."""
-    import fitz
+    try:
+        import pymupdf as fitz
+    except ImportError:   # anciennes versions de PyMuPDF
+        import fitz
     doc = fitz.open()
     for txt in textes:
         pg = doc.new_page()
@@ -330,7 +333,10 @@ class TestPdfCoherent(Base):
         return chemin
 
     def test_texte_integre_bon_et_mauvais_pdf(self):
-        import fitz
+        try:
+            import pymupdf as fitz
+        except ImportError:   # anciennes versions de PyMuPDF
+            import fitz
         self.pdf("bon.pdf", [TEXTE_BON])
         d = page(1, list(NOMS))
         with fitz.open(os.path.join(self.tmp, "bon.pdf")) as doc:
