@@ -143,11 +143,11 @@ class TestMixte(unittest.TestCase):
              "prenoms": [{"genre": "MASCULIN", "orthographes": ["Tawba"], "arabe": "تَوْبَةُ"}], "description": "Tawba (mixte) : repentir, contrition."}
         r = X.exploser([e])[0]
         self.assertEqual(r["mixte"], "oui")
-        self.assertNotIn("genre_a_verifier", r["à_vérifier"])
+        self.assertNotIn("masculin_en_ta_marbuta", r["à_vérifier"])
         e["description"] = "Tawba : repentir, contrition."
         r = X.exploser([e])[0]
         self.assertEqual(r["mixte"], "")
-        self.assertIn("genre_a_verifier", r["à_vérifier"])
+        self.assertIn("masculin_en_ta_marbuta", r["à_vérifier"])
 
 
 if __name__ == "__main__":

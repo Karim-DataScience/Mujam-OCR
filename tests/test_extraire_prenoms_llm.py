@@ -357,7 +357,7 @@ class TestExplosion(unittest.TestCase):
     def test_drapeaux(self):
         e = self.entree([{"genre": "MASCULIN", "orthographes": ["Hamza"], "arabe": "حمزة"}], "Hamza : lion", incomplete=True)
         r = X.exploser([e])[0]["à_vérifier"]
-        for f in ("arabe_sans_voyelles", "description_coupee", "genre_a_verifier"):
+        for f in ("arabe_sans_voyelles", "description_coupee", "masculin_en_ta_marbuta"):
             self.assertIn(f, r)
         e2 = self.entree([{"genre": "FEMININ", "orthographes": ["Sara"], "arabe": ""}], "")
         self.assertIn("arabe_vide", X.exploser([e2])[0]["à_vérifier"])

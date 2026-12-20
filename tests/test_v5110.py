@@ -44,7 +44,9 @@ class Drapeaux(unittest.TestCase):
     def test_document_sans_genre(self):
         M.GENRE_ATTENDU = False
         self.assertNotIn("genre_a_verifier", M.drapeaux(ligne("Amr", "عَمْرو", ""), ENTREE))
-        self.assertIn("genre_a_verifier", M.drapeaux(ligne("Amira", "أَمِيرَة"), ENTREE))
+        self.assertIn("masculin_en_ta_marbuta", M.drapeaux(ligne("Amira", "أَمِيرَة"), ENTREE))        # genre masculin + ة : flag séparé
+        M.GENRE_ATTENDU = True
+        self.assertIn("genre_a_verifier", M.drapeaux(ligne("Amira", "أَمِيرَة", ""), ENTREE))          # genre vide, genre attendu
 
     def test_profils(self):
         self.assertFalse(PR.charger("haddadou_prenoms_amazighs")["arabe_attendu"])

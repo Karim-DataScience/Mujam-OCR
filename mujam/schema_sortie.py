@@ -385,9 +385,11 @@ def lignes_v2(rows: list[dict], profil: dict | None, ctx: dict | None = None) ->
         if (profil or {}).get("genre_depuis_rubrique") and not v["genre"]:       # genre vide chez le modèle : celui de la rubrique, s'il est certain
             from mujam import rubriques as RB
             v["genre"] = RB.GENRE_DE_RUBRIQUE.get((ctx.get("rubriques") or {}).get(r["page_pdf"], ""), "")
-            nu = re.sub(f"[{_HARAKAT}]+$", "", ar)
-            if v["genre"] and not (v["genre"] == "MASCULIN" and nu.endswith("ة")):    # le drapeau posé sur le genre vide n'a plus lieu d'être
-                v["à_vérifier"] = "; ".join(x for x in v["à_vérifier"].split("; ") if x != "genre_a_verifier")
+            if v["genre"]:                                   # le drapeau posé sur le genre vide n'a plus lieu d'être
+                fl = [x for x in v["à_vérifier"].split("; ") if x != "genre_a_verifier"]
+                if v["genre"] == "MASCULIN" and v.get("mixte") != "oui" and re.sub(f"[{_HARAKAT}]+$", "", ar).endswith("ة"):
+                    fl.append("masculin_en_ta_marbuta")
+                v["à_vérifier"] = "; ".join(x for x in fl if x)
         v["dans_index"], v["pages_index"] = idx.verifier(v) if idx is not None else ("sans_index", "")
         for ch in champs:
             v[ch["nom"]] = ch["f"](r, ctx)

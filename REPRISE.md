@@ -1,4 +1,4 @@
-# REPRISE — état du projet au 19 déc. 2026 (v5.12.0)
+# REPRISE — état du projet au 19 déc. 2026 (v5.12.1)
 
 > Document court à donner au début d'une discussion avec le zip complet. L'historique détaillé (v4.2 → v5.11.0) est archivé dans `docs/historique/REPRISE_journal_v4_a_v5_11.md` : ne le relis que pour retrouver l'origine d'une décision. Audit : `docs/audits/AUDIT_2026-12-19.md`.
 
@@ -23,7 +23,7 @@ Machine : Windows PowerShell 5.1, Python anaconda, Ryzen 9 9955HX, RTX 5070 Ti 1
 
 1. **Revue humaine** : la feuille `corrections.csv` (96 mots de Geoffroy, p. 67 à 331) est reçue ; lancer `--mesurer-corrections corrections.csv --sortie <cache de gemma sur Geoffroy>` (elle ne recoupe PAS les pages de `verite_terrain.py`, 55 / 56 / 100 / 150, ni les images du benchmark : l'erreur de la vérité « lue par Claude » reste à mesurer sur d'autres mots) ; mesurer les erreurs de la vérité « lue par Claude » (Abdur, 111 lectures) et re-noter les modèles.
 2. **Double lecture réelle** : charger olmocr, `--double-lecture --modele allenai/olmocr-2-7b --sortie <cache de gemma>`, puis `--exporter-problemes --desaccords-seulement`.
-3. **Problèmes de profils ouverts** : Usmani (plage utile : `python mesurer_plage.py`), genre de Pénoncourt sur les pages sans titre, Treasury (pages partielles 13, 29, 39, 67, 81, 104, 105, 134).
+3. **Problèmes de profils ouverts** : Usmani (plage 28 à 249 mesurée, à confirmer sur les p. 27-28 ; refaire l'essai : `.\bilan_local.ps1 essai -Profil usmani_islamic_names`), genre de Pénoncourt sur les pages sans titre, Treasury (pages partielles 13, 29, 39, 67, 81, 104, 105, 134).
 4. **Export RAG sur les vrais documents** ; valider les entités (homographes sans voyelles) sur un échantillon ; décider des champs manquants par livre (`docs/SCHEMA_ENTREES.md`).
 5. **`--analyser` étape 2**, puis protocole leave-one-out sur les 8 livres.
 6. ~~Réorganisation du dépôt~~ FAITE en v5.12.0 : paquet `mujam/`, dossier `tests/`, lanceurs à la racine (commandes inchangées).
@@ -51,7 +51,7 @@ Machine : Windows PowerShell 5.1, Python anaconda, Ryzen 9 9955HX, RTX 5070 Ti 1
 ## 6. Prompt à coller
 
 ```
-Je reprends mon projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) EN LOCAL avec un modèle de vision dans LM Studio. Je joins extraction_prenoms_llm_v5_12_0.zip. Lis REPRISE.md en premier, puis docs/audits/AUDIT_2026-12-19.md et docs/versions/extraction_prenoms_llm_v5_12_0.md. Tout est en français.
+Je reprends mon projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) EN LOCAL avec un modèle de vision dans LM Studio. Je joins extraction_prenoms_llm_v5_12_1.zip. Lis REPRISE.md en premier, puis docs/audits/AUDIT_2026-12-19.md et docs/versions/extraction_prenoms_llm_v5_12_1.md. Tout est en français.
 Objectif : tout en local pour alimenter un RAG ; pivot = prénom arabe sans voyelles, variantes latines en alias ; arabe voyellé le plus exact possible, 12 Go de VRAM, MoE / Bonsai plus tard.
 Machine : Windows PowerShell 5.1, Python anaconda, RTX 5070 Ti 12 Go ; LM Studio avec google/gemma-4-12b-qat chargé par `lms load google/gemma-4-12b-qat --context-length 16384 --parallel 1 --gpu max --identifier google/gemma-4-12b-qat -y` ; Tesseract 5.5. Projet D:\Mujam-OCR, dépôt Karim-DataScience/Mujam-OCR.
 Applique les règles de travail de REPRISE.md §5. Tâche : la feuille de route de REPRISE.md §3, dans l'ordre. Pose-moi tes questions si besoin.

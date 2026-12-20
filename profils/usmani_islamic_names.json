@@ -8,8 +8,8 @@
  ],
  "langue": "en",
  "pages": {
-  "debut": 1,
-  "fin": 0
+  "debut": 28,
+  "fin": 249
  },
  "decalage_page_imprimee": -1,
  "methode": "vlm",
@@ -25,6 +25,6 @@
   "genre": "FEMININ",
   "description": "(Persian): Rose."
  },
- "notes": "Plage non vérifiée (aucun texte intégré) : les pages sans entrée rendent {\"entrees\":[]} ; resserre --debut/--fin après un essai.",
+ "notes": "Plage mesurée par mesurer_plage.py (OCR Tesseract, 20 déc. 2026) : entrées de la p. 28 (les p. 5 à 27 ont peu de noms reconnus : introduction, à confirmer en regardant les p. 27 et 28) à la p. 249 ; Male Names jusqu'à la p. 170, Female Names ensuite.",
  "nom": "usmani_islamic_names"
 }

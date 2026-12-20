@@ -70,7 +70,7 @@ class TestCfgAvecProfil(unittest.TestCase):
     def test_profil_explicite_prime_sur_le_nom_du_pdf(self):
         cfg, profil = X.cfg_avec_profil(namespace(pdf=self.treasury, profil="usmani_islamic_names"), [])
         self.assertEqual(profil["nom"], "usmani_islamic_names")
-        self.assertEqual(cfg.pages, list(range(1, N_PAGES + 1)))
+        self.assertEqual(cfg.pages[0], 28)                                       # plage du profil Usmani (28 à 249) appliquée, pas celle du PDF
 
     def test_profil_inconnu_leve_valueerror(self):
         with self.assertRaises(ValueError):

@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.0"
+VERSION = "5.12.1"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -2095,8 +2095,10 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
     if len(re.sub(r"[^A-Za-zÀ-ÿ]", "", s)) < 2:
         f.append("prenom_court")
     mixte = bool(re.search(r"\(mixte\)|selon l.usage", d[:120], re.I))        # prénoms mixtes : listés dans les deux genres, ة finale normale
-    if (not row["genre"] and GENRE_ATTENDU) or (row["genre"] == "MASCULIN" and not mixte and re.sub(f"[{HARAKAT}]+$", "", ar).endswith("ة")):
-        f.append("genre_a_verifier")
+    if not row["genre"] and GENRE_ATTENDU:
+        f.append("genre_a_verifier")                       # genre absent
+    elif row["genre"] == "MASCULIN" and not mixte and re.sub(f"[{HARAKAT}]+$", "", ar).endswith("ة"):
+        f.append("masculin_en_ta_marbuta")                 # souvent juste (Hamza, Talha, Usama…) : un profil peut le rendre informatif
     if e["partiel"]:
         f.append("page_partielle")
     return f
