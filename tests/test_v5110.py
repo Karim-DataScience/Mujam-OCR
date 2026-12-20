@@ -1,5 +1,5 @@
 """v5.11.0 : drapeaux corrigés, double lecture, export RAG, mesure de plage. python -m unittest test_v5110"""
-import isolation_tests  # noqa: F401,I001  (avant le moteur)
+from tests import isolation_tests  # noqa: F401,I001  (avant le moteur)
 
 import json
 import os
@@ -8,12 +8,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-import export_rag as ER
-import extraire_prenoms_llm as M
-import mesurer_plage as MP
-import profils as PR
-import revue_manuelle as RM
-import schema_sortie as SS
+from mujam import export_rag as ER
+from mujam import extraire_prenoms_llm as M
+from mujam import mesurer_plage as MP
+from mujam import profils as PR
+from mujam import revue_manuelle as RM
+from mujam import schema_sortie as SS
 
 
 def ligne(prenom, arabe, genre="MASCULIN"):

@@ -43,6 +43,7 @@ Le profil du livre est reconnu d'après le nom du PDF (sinon `--profil nom`). Sa
 | 6 | Relire têtes, français, pages perdues | `--relire-tetes`, `--relire-corps`, `--completer-pages` | oui |
 | 7 | Contrôler le cache contre le PDF | `--controle-pdf` | non |
 | 8 | Revue humaine : page HTML des mots douteux, puis application | `--exporter-problemes [--desaccords-seulement]`, `--appliquer-corrections corrections.csv` | non |
+| 8b | Mesurer ta feuille de revue : coquilles de saisie + part des lectures du modèle qui étaient justes | `--mesurer-corrections corrections.csv --sortie <dossier du cache>` | non |
 | 9 | Régénérer les exports depuis le cache | `--export` | non |
 | 10 | Fusionner les livres, construire l'index de jointure | `--fusionner`, `--construire-index` | non |
 | 11 | **Export RAG** : une entrée par ligne + entités (pivot arabe) | `--exporter-rag` | non |
@@ -67,7 +68,7 @@ Chaque ligne porte des drapeaux (`arabe_sans_voyelles`, `arabe_incoherent_transl
 .\run.ps1 release       # lint + validation + tests, avant d'étiqueter
 ```
 
-Si PowerShell refuse le script : `Unblock-File .\run.ps1`. Les tests ne demandent ni LM Studio ni GPU (faux serveur). **Ceux qui dépendent des PDF sont ignorés quand le PDF est absent : une CI verte ne les prouve pas.** La CI (GitHub Actions : lint, tests Linux + Windows, audit des dépendances, Docker) et la procédure de release sont décrites dans `docs/DEVOPS_MLOPS.md`.
+Si PowerShell refuse le script : `Unblock-File .\run.ps1`. Les tests (dossier `tests/`, lancés par `python -m unittest tests.test_xxx`) ne demandent ni LM Studio ni GPU (faux serveur). **Ceux qui dépendent des PDF sont ignorés quand le PDF est absent : une CI verte ne les prouve pas.** La CI (GitHub Actions : lint, tests Linux + Windows, audit des dépendances, Docker) et la procédure de release sont décrites dans `docs/DEVOPS_MLOPS.md`.
 
 ## 7. Dépannage rapide
 
@@ -82,16 +83,26 @@ Si PowerShell refuse le script : `Unblock-File .\run.ps1`. Les tests ne demanden
 
 ## 8. Carte des fichiers
 
-| Famille | Fichiers |
+```
+Mujam-OCR/
+  extraire_prenoms_llm.py  benchmark_arabe.py  comparer_modeles.py  mesurer_plage.py  prenoms_tui.py   ← lanceurs (les commandes ne changent pas)
+  run.ps1  bilan_local.ps1  lancer.bat  requirements*.txt  Dockerfile  ruff.toml
+  mujam/      le code (paquet Python)
+  tests/      les tests
+  profils/  donnees/  benchmark/  ci/  mlops/  docs/  .github/
+```
+
+| Dans `mujam/` | Rôle |
 |---|---|
-| Moteur et CLI | `extraire_prenoms_llm.py` (client LM Studio, pipeline, passes, exports, CLI), `prenoms_tui.py` (interface) |
-| Lecture des pages | `mise_en_page.py`, `lecture_hybride.py`, `extraction_native.py`, `analyse_pdf.py`, `mesurer_plage.py`, `rubriques.py` |
-| Qualité de l'arabe / du français | `verif_arabe.py`, `verif_francais.py`, `revue_manuelle.py`, `verite_terrain.py` |
-| Sorties et jointure | `schema_sortie.py`, `controle_index.py`, `export_rag.py` |
-| Évaluation des modèles | `benchmark_arabe.py`, `comparer_modeles.py`, `mlops/` |
-| Profils, données | `profils/`, `donnees/`, `benchmark/` (pages et vérités terrain) |
-| Outils du dépôt | `run.ps1`, `bilan_local.ps1`, `lancer.bat`, `ci/`, `.github/`, `Dockerfile` |
-| Tests | `test_*.py`, `isolation_tests.py` |
+| `extraire_prenoms_llm` | moteur : client LM Studio, pipeline, passes, exports, CLI |
+| `prenoms_tui` | interface plein écran |
+| `mise_en_page`, `lecture_hybride`, `extraction_native`, `analyse_pdf`, `mesurer_plage`, `rubriques` | lecture des pages |
+| `verif_arabe`, `verif_francais`, `revue_manuelle`, `mesurer_revue`, `verite_terrain` | qualité et revue |
+| `schema_sortie`, `controle_index`, `export_rag` | sorties, jointure, RAG |
+| `benchmark_arabe`, `comparer_modeles` | évaluation des modèles |
+| `profils`, `chemins` | profils de livres ; emplacements (`RACINE`) |
+
+Les dossiers `sortie_*`, `analyse/`, `fusion/`, `comparaison/` et les PDF restent à la racine (jamais versionnés).
 
 ## 9. Documentation
 

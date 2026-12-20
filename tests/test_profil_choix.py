@@ -14,11 +14,11 @@ try:
 except ImportError:   # anciennes versions de PyMuPDF
     import fitz
 
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import extraire_prenoms_llm as X
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import extraire_prenoms_llm as X
 
 try:
-    import prenoms_tui as T
+    from mujam import prenoms_tui as T
     from textual.widgets import DataTable, Input, Select, Static
     TEXTUAL = True
 except ImportError:                                             # pragma: no cover

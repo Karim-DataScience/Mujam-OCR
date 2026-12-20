@@ -71,7 +71,7 @@ def extraire(rapport: dict) -> list[dict]:
 def version_du_projet(racine: str = RACINE) -> str:
     """VERSION du code (extraire_prenoms_llm.py) : c'est elle qui relie une mesure au code qui l'a produite (le champ « version » du rapport est celle de comparer_modeles)."""
     try:
-        with open(os.path.join(racine, "extraire_prenoms_llm.py"), encoding="utf-8") as f:
+        with open(os.path.join(racine, "mujam", "extraire_prenoms_llm.py"), encoding="utf-8") as f:
             m = re.search(r'^VERSION\s*=\s*"([^"]+)"', f.read(), re.M)
         return m.group(1) if m else ""
     except OSError:

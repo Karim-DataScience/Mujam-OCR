@@ -12,8 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PIL import Image
 
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import benchmark_arabe as B
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import benchmark_arabe as B
 
 
 class Faux(B.Lecteur):
@@ -544,8 +544,8 @@ class TestModeMoteur(unittest.TestCase):
     """Mode « moteur » : API native de LM Studio, réflexion coupée, contexte explicite (mêmes conditions que extraire_prenoms_llm)."""
 
     def setUp(self):
-        import comparer_modeles as C
-        import extraire_prenoms_llm as X
+        from mujam import comparer_modeles as C
+        from mujam import extraire_prenoms_llm as X
         self.C, self.X = C, X
         self.sauve = (C.trouver_lms, C.charger, X.resoudre_modele, X.appeler_llm)
         self.charges, self.appels = [], []

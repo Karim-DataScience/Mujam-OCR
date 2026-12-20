@@ -16,15 +16,15 @@ import shutil
 import tempfile
 import unittest
 
-import controle_index as CI
-import extraction_native as EN
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import extraire_prenoms_llm as X
-import profils as PR
-import rubriques as RB
-import schema_sortie as S
+from mujam import controle_index as CI
+from mujam import extraction_native as EN
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import extraire_prenoms_llm as X
+from mujam import profils as PR
+from mujam import rubriques as RB
+from mujam import schema_sortie as S
 
-ICI = os.path.dirname(os.path.abspath(__file__))
+from mujam.chemins import RACINE as ICI
 
 
 def pdf_de(*morceaux):
@@ -398,7 +398,7 @@ class TestFusion(unittest.TestCase):
         self.assertEqual(meta["drapeaux_informatifs"], ["arabe_sans_voyelles", "sans_point_final"])
 
     def test_profils_abdur_et_treasury_declarent_leurs_drapeaux_informatifs(self):
-        import profils as PR
+        from mujam import profils as PR
         for nom in ("abdur_rahman_dictionary_of_muslim_names", "treasury_of_muslim_names"):
             self.assertEqual(sorted(PR.charger(nom)["drapeaux_informatifs"]), ["description_courte", "sans_point_final"])
         self.assertNotIn("drapeaux_informatifs", PR.charger("geoffroy_livre_des_prenoms_arabes"))     # Geoffroy : comportement inchangé

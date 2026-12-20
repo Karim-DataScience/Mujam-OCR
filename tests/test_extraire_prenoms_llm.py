@@ -35,11 +35,12 @@ from PIL import Image
 # la configuration de l'utilisateur ne doit jamais influencer les tests
 os.environ["PRENOMS_CONFIG"] = os.path.join(tempfile.gettempdir(), "prenoms_config_tests_absent.json")
 
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import extraire_prenoms_llm as X
-import lecture_hybride as LH
-import mise_en_page as MP
-import verite_terrain as VT
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import extraire_prenoms_llm as X
+from mujam.chemins import RACINE
+from mujam import lecture_hybride as LH
+from mujam import mise_en_page as MP
+from mujam import verite_terrain as VT
 
 EXEMPLE_PROMPT = {"entrees": [
     {"prenoms": [{"genre": "MASCULIN", "orthographes": ["Youssouf", "Youssef"], "arabe": "يُوسُف"},
@@ -69,7 +70,7 @@ class TestCompleterPages(unittest.TestCase):
 
         comptes = {60: 5, 61: 5, 62: 9}                       # p. 60 : 4 en cache, 5 vues ; p. 61 : complète ; p. 62 : pas hybride, ignorée
         with mock.patch.object(X, "image_native", return_value=None), mock.patch.object(X, "nettoyer_page", side_effect=lambda im, *a, **k: im):
-            with mock.patch("mise_en_page.analyser", side_effect=[FausseMise(comptes[60]), FausseMise(comptes[61])]):
+            with mock.patch("mujam.mise_en_page.analyser", side_effect=[FausseMise(comptes[60]), FausseMise(comptes[61])]):
                 refaire = X.completer_pages(cfg)
         self.assertEqual(refaire, [60])
         self.assertFalse(os.path.exists(X.chemin_cache(cfg, 60, 1)))
@@ -98,7 +99,7 @@ class TestAuditV43(unittest.TestCase):
         self.assertEqual(len(X.normaliser_page({"entrees": brut})), 3)
 
     def _scenario_relecture(self, reflexion):
-        import lecture_hybride as LH
+        from mujam import lecture_hybride as LH
         from PIL import Image
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
@@ -187,25 +188,25 @@ class TestVerifArabe(unittest.TestCase):
     """v4.3 : contrôle de l'arabe lu par le modèle à l'aide de la translittération de la tête."""
 
     def test_lectures_correctes_non_signalees(self):
-        import verif_arabe as VA
+        from mujam import verif_arabe as VA
         for tr, ar in [("Ya'qūb", "يَعْقُوب"), ("Ayyûb", "أَيُّوب"), ("Yúsuf", "يُوسُف"), ("Lût", "لُوط"), ("Hud", "هود"), ("Sayyid / Sayyida", "سَيِّد"),
                        ("Fâdil / Fâdila", "فَاضِلَة"), ("Sayf ad-Dîn", "سَيْف الدين"), ("Rahmat-Allâh", "رَحْمَةُ اللهِ"), ("‘Abd al-Latîf", "عَبْدُ اللَّطِيفِ"), ("Marvam", "مَرْيَم"), ("Șâmid", "صَامِد"), ("Mishkât", "مَشْكَاة"), ("Âşım", "عَاصِم"), ("Ishâq", "إِسْحَاق")]:
             self.assertFalse(VA.incoherent(tr, ar)[0], (tr, ar))
 
     def test_lectures_fausses_signalees(self):
-        import verif_arabe as VA
+        from mujam import verif_arabe as VA
         for tr, ar in [("Ya'qūb", "يَقُوب"), ("Ayyûb", "أُوُوب"), ("Lût", "لوك"), ("Âdām", "آد"), ("Mukhtâr", "زُبَيْدَة")]:
             ko, indice = VA.incoherent(tr, ar)
             self.assertTrue(ko, (tr, ar))
             self.assertIn("attendu", indice)
 
     def test_non_evaluable(self):
-        import verif_arabe as VA
+        from mujam import verif_arabe as VA
         self.assertEqual(VA.coherence("", "يُوسُف")[0], -1.0)
         self.assertEqual(VA.coherence("Yûsuf", "")[0], -1.0)
 
     def test_tanwin_final_retire_seulement_en_fin_de_mot(self):
-        import verif_arabe as VA
+        from mujam import verif_arabe as VA
         self.assertEqual(VA.retirer_tanwin_final("يُوسُفٌ"), "يُوسُف")
         self.assertEqual(VA.retirer_tanwin_final("مَدْيَانٍ / زُلَيْخَةً"), "مَدْيَان / زُلَيْخَة")
         self.assertEqual(VA.retirer_tanwin_final("دُعَاءً"), "دُعَاء")
@@ -213,7 +214,7 @@ class TestVerifArabe(unittest.TestCase):
 
     def test_voyelles_finales_de_declinaison_retirees(self):
         """Le livre imprime « نُوح », « خَلِيل الله » : la damma/kasra finale ajoutée par le modèle est retirée (vérifié sur le scan) ; la fatha finale est conservée."""
-        import verif_arabe as VA
+        from mujam import verif_arabe as VA
         for avant, apres in [("نُوحُ", "نُوح"), ("إِبْرَاهِيمُ", "إِبْرَاهِيم"), ("خَلِيلُ اللهِ", "خَلِيل الله"), ("رَحْمَةُ اللهِ", "رَحْمَة الله"),
                              ("عَبْدُ الْمُغْنِيِّ", "عَبْد الْمُغْنِيّ"), ("يَعْقُوبٌ", "يَعْقُوب"), ("طَهَ", "طَهَ"), ("مُحَمَّد", "مُحَمَّد"), ("عَلِيّ", "عَلِيّ")]:
             self.assertEqual(VA.normaliser_arabe_export(avant), apres, avant)
@@ -471,7 +472,7 @@ class TestExport(unittest.TestCase):
 
 # ---------------------------------------------------------------- bout en bout avec un faux serveur
 
-PDF = next((p for p in (os.environ.get("PDF_LIVRE", ""), os.path.join(os.path.dirname(os.path.abspath(__file__)), "livre.pdf"),
+PDF = next((p for p in (os.environ.get("PDF_LIVRE", ""), os.path.join(RACINE, "livre.pdf"),
                         "/mnt/user-data/uploads/lelivredesprenom0000geof.pdf") if p and os.path.exists(p)), "")
 
 

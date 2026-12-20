@@ -4,9 +4,9 @@ import json
 import os
 import unittest
 
-import verif_arabe as VA
+from mujam import verif_arabe as VA
 
-RACINE = os.path.dirname(os.path.abspath(__file__))
+from mujam.chemins import RACINE as RACINE
 
 
 def cout(nom, arabe):

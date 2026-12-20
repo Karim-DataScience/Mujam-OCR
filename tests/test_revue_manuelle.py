@@ -6,11 +6,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import extraire_prenoms_llm as X
-import lecture_hybride as LH
-import revue_manuelle as RM
-import verif_arabe as VA
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import extraire_prenoms_llm as X
+from mujam import lecture_hybride as LH
+from mujam import revue_manuelle as RM
+from mujam import verif_arabe as VA
 
 
 def entree(nom, ar, desc):

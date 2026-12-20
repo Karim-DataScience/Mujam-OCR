@@ -9,7 +9,7 @@ import sys
 import tempfile
 import unittest
 
-RACINE = os.path.dirname(os.path.abspath(__file__))
+from mujam.chemins import RACINE as RACINE
 sys.path.insert(0, os.path.join(RACINE, "ci"))
 sys.path.insert(0, os.path.join(RACINE, "mlops"))
 import suivi_modeles as M  # noqa: E402
@@ -18,8 +18,9 @@ import valider_projet as V  # noqa: E402
 
 def mini_depot(tmp: str) -> str:
     """Copie minimale du dépôt (code + profils + contrat) pour casser des choses sans toucher au vrai."""
+    os.makedirs(os.path.join(tmp, "mujam"))
     for f in ("schema_sortie.py", "extraire_prenoms_llm.py"):
-        shutil.copy(os.path.join(RACINE, f), tmp)
+        shutil.copy(os.path.join(RACINE, "mujam", f), os.path.join(tmp, "mujam"))
     shutil.copytree(os.path.join(RACINE, "profils"), os.path.join(tmp, "profils"))
     os.makedirs(os.path.join(tmp, "ci"))
     shutil.copy(os.path.join(RACINE, "ci", "schema_attendu.json"), os.path.join(tmp, "ci"))

@@ -14,7 +14,7 @@ import json
 import os
 import re
 
-ICI = os.path.dirname(os.path.abspath(__file__))
+from mujam.chemins import RACINE as ICI
 DOSSIER = os.path.join(ICI, "profils")
 PROFIL_GENERIQUE = "generique"
 

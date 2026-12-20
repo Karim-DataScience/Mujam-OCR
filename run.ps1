@@ -16,8 +16,8 @@ $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 $env:PYTHONUTF8 = "1"
 
-$groupe = @("test_schema_sortie", "test_profils", "test_revue_manuelle", "test_comparer_modeles", "test_francais", "test_profil_choix",
-            "test_benchmark_arabe", "test_passe_arabe", "test_verif_anglais", "test_pdf_introuvable", "test_controle_pdf", "test_json_repare", "test_analyse_pdf", "test_devops", "test_v5110")
+$groupe = @("tests.test_schema_sortie", "tests.test_profils", "tests.test_revue_manuelle", "tests.test_comparer_modeles", "tests.test_francais", "tests.test_profil_choix",
+            "tests.test_benchmark_arabe", "tests.test_passe_arabe", "tests.test_verif_anglais", "tests.test_pdf_introuvable", "tests.test_controle_pdf", "tests.test_json_repare", "tests.test_analyse_pdf", "tests.test_devops", "tests.test_v5110", "tests.test_mesurer_revue")
 
 function Executer([string]$Libelle, [scriptblock]$Bloc) {
     Write-Host "`n=== $Libelle ===" -ForegroundColor Cyan
@@ -46,8 +46,8 @@ switch ($Commande) {
     "test" {
         Trouver-Livre
         Executer "tests rapides" { python -m unittest @groupe }
-        Executer "tests du moteur" { python test_extraire_prenoms_llm.py }
-        Executer "tests de l'interface" { python test_prenoms_tui.py }
+        Executer "tests du moteur" { python -m tests.test_extraire_prenoms_llm }
+        Executer "tests de l'interface" { python -m tests.test_prenoms_tui }
     }
     "release" {
         $v = (python ci/valider_projet.py --version-code).Trim()
@@ -55,8 +55,8 @@ switch ($Commande) {
         Executer "validation (version $v)" { python ci/valider_projet.py --release "v$v" }
         Trouver-Livre
         Executer "tests rapides" { python -m unittest @groupe }
-        Executer "tests du moteur" { python test_extraire_prenoms_llm.py }
-        Executer "tests de l'interface" { python test_prenoms_tui.py }
+        Executer "tests du moteur" { python -m tests.test_extraire_prenoms_llm }
+        Executer "tests de l'interface" { python -m tests.test_prenoms_tui }
         Write-Host "`nPrêt : git add -A ; git commit -m `"v$v : ...`" ; git push ; git tag v$v ; git push origin v$v" -ForegroundColor Green
     }
     "docker"  { Executer "docker build" { docker build -t mujam-ocr:local . } }

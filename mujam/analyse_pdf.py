@@ -20,7 +20,7 @@ import sys
 import unicodedata
 from collections import Counter
 
-ICI = os.path.dirname(os.path.abspath(__file__))
+from mujam.chemins import RACINE as ICI
 VERSION = "1.0.0"
 INFORMATIVES = ("1col", "2col")      # « vide » et « étroit » ne disent rien sur la disposition du livre : elles ne votent pas
 FENETRE = 3                          # pages informatives de chaque côté pour le vote de lissage

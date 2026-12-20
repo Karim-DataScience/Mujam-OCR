@@ -11,10 +11,10 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import extraire_prenoms_llm as X
-import profils as PR
-from test_extraire_prenoms_llm import FauxLMStudio
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import extraire_prenoms_llm as X
+from mujam import profils as PR
+from tests.test_extraire_prenoms_llm import FauxLMStudio
 
 
 def faux_pdf(chemin: str, pages: int = 3) -> None:

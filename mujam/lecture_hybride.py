@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 from PIL import Image, ImageDraw, ImageFont
 
-import mise_en_page as M
+from mujam import mise_en_page as M
 
 CHEMINS_WINDOWS = (r"C:\Program Files\Tesseract-OCR\tesseract.exe", r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe")
 REGLAGES = {"cmd": "", "tessdata": "", "langue": "fra"}
@@ -217,7 +217,7 @@ def lire_page(net: Image.Image) -> PageLue:
 # ---------------------------------------------------------------- feuille de recadrages pour le modèle de vision
 
 try:
-    import verif_arabe as VA
+    from mujam import verif_arabe as VA
 except ImportError:                                  # module facultatif
     VA = None
 

@@ -383,7 +383,7 @@ def lignes_v2(rows: list[dict], profil: dict | None, ctx: dict | None = None) ->
              "à_vérifier": r["à_vérifier"]}
         v.update(enrichir(d))
         if (profil or {}).get("genre_depuis_rubrique") and not v["genre"]:       # genre vide chez le modèle : celui de la rubrique, s'il est certain
-            import rubriques as RB
+            from mujam import rubriques as RB
             v["genre"] = RB.GENRE_DE_RUBRIQUE.get((ctx.get("rubriques") or {}).get(r["page_pdf"], ""), "")
             nu = re.sub(f"[{_HARAKAT}]+$", "", ar)
             if v["genre"] and not (v["genre"] == "MASCULIN" and nu.endswith("ة")):    # le drapeau posé sur le genre vide n'a plus lieu d'être

@@ -17,7 +17,7 @@ import re
 import subprocess
 import tempfile
 
-from schema_sortie import cle_arabe, cle_prenom
+from mujam.schema_sortie import cle_arabe, cle_prenom
 
 _CONFUSIONS = str.maketrans({"T": "1", "I": "1", "l": "1", "|": "1", "O": "0", "o": "0", "G": "6", "S": "5", "B": "8", "Z": "2"})
 _RE_LIGNE = re.compile(r"^[\s|_{}\[\]]*(?P<nom>\S.*?)(?:[\s.…·_:,;]{2,}|\s)(?P<queue>[0-9TIlOoGSBZ|][0-9TIlOoGSBZ|,\s.]{0,22})\s*$")

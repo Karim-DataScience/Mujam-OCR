@@ -12,7 +12,7 @@ import json
 import os
 from collections import OrderedDict
 
-import schema_sortie as SS
+from mujam import schema_sortie as SS
 
 _VOYELLES = set("\u064b\u064c\u064d\u064e\u064f\u0650\u0652")
 

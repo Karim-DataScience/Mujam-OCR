@@ -4,10 +4,10 @@
   python ci/valider_projet.py --release v5.9.3  # en plus : la version du code == l'étiquette, et la note docs/versions existe
 
 Contrôles :
-  1. CONTRAT DE DONNÉES : les colonnes communes de schema_sortie.py (noyau / enrichi / contrôle) et VERSION_SCHEMA doivent être identiques à
+  1. CONTRAT DE DONNÉES : les colonnes communes de mujam/schema_sortie.py (noyau / enrichi / contrôle) et VERSION_SCHEMA doivent être identiques à
      ci/schema_attendu.json. Changer une colonne est possible, mais volontairement : on met à jour le fichier attendu ET VERSION_SCHEMA dans le même commit.
   2. PROFILS : chaque profils/*.json est un JSON valide, son champ « nom » = son nom de fichier, ses motifs_fichier sont des regex valides.
-  3. VERSION : « X.Y.Z » dans extraire_prenoms_llm.py ; avec --release, elle doit égaler l'étiquette et la note docs/versions/… doit exister.
+  3. VERSION : « X.Y.Z » dans mujam/extraire_prenoms_llm.py ; avec --release, elle doit égaler l'étiquette et la note docs/versions/… doit exister.
   4. INDEX : donnees/index_geoffroy.json (s'il existe) est un JSON lisible et non vide.
 Code de sortie : 0 = tout va bien, 1 = au moins une erreur.
 """
@@ -28,7 +28,7 @@ def _json(chemin: str):
 def controler_contrat(racine: str = RACINE) -> list[str]:
     sys.path.insert(0, racine)
     try:
-        import schema_sortie as S
+        from mujam import schema_sortie as S
     finally:
         sys.path.pop(0)
     attendu = _json(os.path.join(racine, "ci", "schema_attendu.json"))
@@ -67,7 +67,7 @@ def controler_profils(racine: str = RACINE) -> list[str]:
 
 
 def version_du_code(racine: str = RACINE) -> str:
-    with open(os.path.join(racine, "extraire_prenoms_llm.py"), encoding="utf-8") as f:
+    with open(os.path.join(racine, "mujam", "extraire_prenoms_llm.py"), encoding="utf-8") as f:
         m = re.search(r'^VERSION\s*=\s*"([^"]+)"', f.read(), re.M)
     return m.group(1) if m else ""
 
@@ -80,7 +80,7 @@ def controler_version(racine: str = RACINE, etiquette: str = "") -> list[str]:
         return []
     erreurs = []
     if etiquette.lstrip("v") != v:
-        erreurs.append(f"l'étiquette {etiquette} ne correspond pas à VERSION = {v} dans extraire_prenoms_llm.py")
+        erreurs.append(f"l'étiquette {etiquette} ne correspond pas à VERSION = {v} dans mujam/extraire_prenoms_llm.py")
     note = os.path.join(racine, "docs", "versions", f"extraction_prenoms_llm_v{v.replace('.', '_')}.md")
     if not os.path.isfile(note):
         erreurs.append(f"note de version absente : {os.path.relpath(note, racine)} (voir GUIDE_GIT_PERSO : une note datée par version)")

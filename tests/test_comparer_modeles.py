@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import comparer_modeles as C
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import comparer_modeles as C
 
 
 class FauxExecuteur(C.Executeur):
@@ -225,7 +225,7 @@ class TestChargementRobuste(unittest.TestCase):
 
 class TestTrouverPdf(unittest.TestCase):
     def test_pdf_inexistant_remplace_par_le_pdf_du_dossier(self):
-        import extraire_prenoms_llm as X
+        from mujam import extraire_prenoms_llm as X
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp, True)
         open(os.path.join(tmp, "lelivredesprenom0000geof.pdf"), "wb").close()
@@ -233,7 +233,7 @@ class TestTrouverPdf(unittest.TestCase):
         os.chdir(tmp)
         self.addCleanup(os.chdir, ancien)
         # isolation : trouver_pdf cherche aussi à côté du script ; un vrai PDF de Geoffroy à la racine du projet fausserait le test
-        with mock.patch.object(X, "log"), mock.patch.object(X, "__file__", os.path.join(tmp, "extraire_prenoms_llm.py")):
+        with mock.patch.object(X, "log"), mock.patch.object(X, "RACINE", tmp):
             self.assertTrue(X.trouver_pdf("livre.pdf").endswith("lelivredesprenom0000geof.pdf"))
             self.assertEqual(X.trouver_pdf("lelivredesprenom0000geof.pdf"), "lelivredesprenom0000geof.pdf")
 
@@ -245,11 +245,11 @@ class TestAutotestSurLeBonLivre(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.sortie = os.path.join(self.tmp, "cmp")
-        import extraire_prenoms_llm as X
+        from mujam import extraire_prenoms_llm as X
         ancien = os.getcwd()
         os.chdir(self.tmp)                                                          # isolation : ni le dossier courant ni celui du script ne contiennent de vrais PDF
         self.addCleanup(os.chdir, ancien)
-        patch = mock.patch.object(X, "__file__", os.path.join(self.tmp, "extraire_prenoms_llm.py"))
+        patch = mock.patch.object(X, "RACINE", self.tmp)
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -462,7 +462,7 @@ class TestCibles(unittest.TestCase):
     def test_cibles_ne_demande_pas_le_pdf_de_geoffroy_mais_l_autotest_oui(self):
         """Régression v5.9.8 : la CI (sans aucun PDF) échouait, car main() exigeait le PDF de Geoffroy même pour --taches cibles.
         `trouver_pdf` est neutralisé : un PDF présent à la racine du projet (ta machine) masquerait le défaut."""
-        import extraire_prenoms_llm as X
+        from mujam import extraire_prenoms_llm as X
         ex = FauxExecuteurCibles({"Abd-ul-Ahad": "عبد الاحد"})
         base = ["--modeles", "google/gemma-4-12b-qat", "--cache", self.cache, "--verite", self.verite, "--lms", "lms"]
         with mock.patch.object(X, "trouver_pdf", return_value=""), mock.patch.object(C, "serveur_pret", return_value=True), \

@@ -12,4 +12,4 @@ repos:
         entry: python ci/valider_projet.py
         language: system
         pass_filenames: false
-        files: ^(schema_sortie\.py|profils/|ci/|extraire_prenoms_llm\.py)
+        files: ^(mujam/|profils/|ci/)

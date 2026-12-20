@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from schema_sortie import cle_prenom
+from mujam.schema_sortie import cle_prenom
 
 RE_ENTREE = re.compile(r"^\s*(\d{4})\s*[-/]+\s*(.*?)\s*$")
 RE_NUMERO_PAGE = re.compile(r"^\d{1,3}$")

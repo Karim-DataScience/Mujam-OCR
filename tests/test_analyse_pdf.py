@@ -15,11 +15,11 @@ import shutil
 import tempfile
 import unittest
 
-import analyse_pdf as AP
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import profils as PR
+from mujam import analyse_pdf as AP
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import profils as PR
 
-ICI = os.path.dirname(os.path.abspath(__file__))
+from mujam.chemins import RACINE as ICI
 LOREM = ("Aaliyah : la plus haute, la plus noble. Abd al-Qadir : serviteur du Puissant. Ahmad : le plus loué. Amina : celle qui est en sécurité. " * 6)
 
 
@@ -122,7 +122,7 @@ class TestSynthetique(unittest.TestCase):
         self.assertIn("introuvable", err.getvalue())
 
     def test_option_du_moteur(self):
-        import extraire_prenoms_llm as X
+        from mujam import extraire_prenoms_llm as X
         chemin = os.path.join(self.tmp, "livre.pdf")
         fabriquer(chemin, ["1"] * 6)
         with contextlib.redirect_stdout(io.StringIO()) as buf:

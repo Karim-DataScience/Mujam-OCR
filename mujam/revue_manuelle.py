@@ -15,7 +15,7 @@ import io
 import re
 import time
 
-from schema_sortie import cle_arabe
+from mujam.schema_sortie import cle_arabe
 
 CATEGORIES = {"incoherent": "incohérent avec la translittération", "vide": "aucune lecture", "non_arabe": "caractères non arabes",
               "sans_voyelles": "sans voyelles", "desaccord": "les deux lecteurs ne sont pas d'accord"}

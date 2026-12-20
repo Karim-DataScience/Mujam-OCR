@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
-import extraire_prenoms_llm as X
+from tests import isolation_tests  # noqa: F401  (config de l'utilisateur ignorée, voir isolation_tests.py)
+from mujam import extraire_prenoms_llm as X
 
 ABDUR = "A-Dictionary-of-Muslim-Names_by_Professor-Abdur-Rahman (1).pdf"
 
@@ -21,7 +21,7 @@ class Base(unittest.TestCase):
             open(os.path.join(self.tmp, nom), "wb").close()
         os.chdir(self.tmp)
         # isolation : pdfs_du_dossier() cherche aussi à côté du script ; si de vrais PDF sont à la racine du projet, ils fausseraient ces tests
-        self._fichier = mock.patch.object(X, "__file__", os.path.join(self.tmp, "extraire_prenoms_llm.py"))
+        self._fichier = mock.patch.object(X, "RACINE", self.tmp)
         self._fichier.start()
         # isolation : le prenoms_config.json de l'utilisateur (profil / PDF mémorisés) ne doit pas influencer ces tests
         self._config = mock.patch.object(X, "CONFIG_DEFAUT", os.path.join(self.tmp, "config_absente.json"))

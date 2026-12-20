@@ -8,7 +8,7 @@ Ajouté en v5.9.3. Objectif : qu'une régression (code, colonnes de sortie, qual
 |---|---|---|---|
 | Qualité du code | `ruff.toml`, `ruff check .` | pas d'import mort, pas d'`except Exception` sans justification (`# noqa: BLE001`) | CI + `.\run.ps1 lint` |
 | Contrat de données | `ci/valider_projet.py`, `ci/schema_attendu.json` | les colonnes communes de `schema_sortie.py` ne changent pas sans que tu l'aies décidé | CI + `.\run.ps1 valider` |
-| Tests | `test_*.py` | tests unitaires sans LM Studio (faux serveur) | CI (Linux + Windows, Python 3.12 + 3.13) + `.\run.ps1 test` |
+| Tests | `tests/test_*.py` | tests unitaires sans LM Studio (faux serveur) | CI (Linux + Windows, Python 3.12 + 3.13) + `.\run.ps1 test` |
 | Release | `.github/workflows/release.yml` | une version n'est publiée que si la CI passe, `VERSION` = étiquette et la note `docs/versions/…` existe | GitHub, au `git push origin vX.Y.Z` |
 | MLOps : évaluation | `.github/workflows/eval-modeles.yml`, `comparer_modeles.py` | comparaison de modèles sur ton GPU, à la demande | runner auto-hébergé (ta machine) |
 | MLOps : suivi | `mlops/suivi_modeles.py`, `mlops/baseline.json`, `mlops/historique_modeles.csv` | historique des mesures + échec si un modèle de la baseline régresse | à la suite de la comparaison |
