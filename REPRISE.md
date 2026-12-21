@@ -1,4 +1,4 @@
-# REPRISE — état du projet au 19 déc. 2026 (v5.12.1)
+# REPRISE — état du projet au 19 déc. 2026 (v5.12.2)
 
 > Document court à donner au début d'une discussion avec le zip complet. L'historique détaillé (v4.2 → v5.11.0) est archivé dans `docs/historique/REPRISE_journal_v4_a_v5_11.md` : ne le relis que pour retrouver l'origine d'une décision. Audit : `docs/audits/AUDIT_2026-12-19.md`.
 
@@ -51,7 +51,7 @@ Machine : Windows PowerShell 5.1, Python anaconda, Ryzen 9 9955HX, RTX 5070 Ti 1
 ## 6. Prompt à coller
 
 ```
-Je reprends mon projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) EN LOCAL avec un modèle de vision dans LM Studio. Je joins extraction_prenoms_llm_v5_12_1.zip. Lis REPRISE.md en premier, puis docs/audits/AUDIT_2026-12-19.md et docs/versions/extraction_prenoms_llm_v5_12_1.md. Tout est en français.
+Je reprends mon projet d'extraction de dictionnaires de prénoms (PDF -> CSV/Excel/JSON) EN LOCAL avec un modèle de vision dans LM Studio. Je joins extraction_prenoms_llm_v5_12_2.zip. Lis REPRISE.md en premier, puis docs/audits/AUDIT_2026-12-19.md et docs/versions/extraction_prenoms_llm_v5_12_2.md. Tout est en français.
 Objectif : tout en local pour alimenter un RAG ; pivot = prénom arabe sans voyelles, variantes latines en alias ; arabe voyellé le plus exact possible, 12 Go de VRAM, MoE / Bonsai plus tard.
 Machine : Windows PowerShell 5.1, Python anaconda, RTX 5070 Ti 12 Go ; LM Studio avec google/gemma-4-12b-qat chargé par `lms load google/gemma-4-12b-qat --context-length 16384 --parallel 1 --gpu max --identifier google/gemma-4-12b-qat -y` ; Tesseract 5.5. Projet D:\Mujam-OCR, dépôt Karim-DataScience/Mujam-OCR.
 Applique les règles de travail de REPRISE.md §5. Tâche : la feuille de route de REPRISE.md §3, dans l'ordre. Pose-moi tes questions si besoin.

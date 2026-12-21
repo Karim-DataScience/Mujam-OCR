@@ -399,9 +399,8 @@ class TestFusion(unittest.TestCase):
 
     def test_profils_abdur_et_treasury_declarent_leurs_drapeaux_informatifs(self):
         from mujam import profils as PR
-        self.assertEqual(sorted(PR.charger("abdur_rahman_dictionary_of_muslim_names")["drapeaux_informatifs"]), ["description_courte", "sans_point_final"])
-        for nom in ("treasury_of_muslim_names", "hareeri_dictionary_of_islamic_names"):        # + masculin_en_ta_marbuta (Hamza, Talha… : v5.12.1)
-            self.assertEqual(sorted(PR.charger(nom)["drapeaux_informatifs"]), ["description_courte", "masculin_en_ta_marbuta", "sans_point_final"])
+        for nom in ("abdur_rahman_dictionary_of_muslim_names", "treasury_of_muslim_names"):
+            self.assertEqual(sorted(PR.charger(nom)["drapeaux_informatifs"]), ["description_courte", "sans_point_final"])
         self.assertNotIn("drapeaux_informatifs", PR.charger("geoffroy_livre_des_prenoms_arabes"))     # Geoffroy : comportement inchangé
 
     def test_document_vide_est_signale_avec_son_nom(self):

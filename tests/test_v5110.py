@@ -53,6 +53,15 @@ class Drapeaux(unittest.TestCase):
         self.assertFalse(PR.charger("hakim_dictionary_of_muslim_names")["genre_attendu"])
 
 
+class Drapeaux2(unittest.TestCase):
+    def test_nom_compose_et_formule(self):
+        # v5.12.2 : « Saahib ul Fadeelah » (composé) n'est plus « masculin en ة » ; Hamza (simple) l'est toujours
+        self.assertNotIn("masculin_en_ta_marbuta", M.drapeaux(ligne("Saahib ul Fadeelah", "صاحب الفضيلة"), ENTREE))
+        self.assertIn("masculin_en_ta_marbuta", M.drapeaux(ligne("Hamza", "حَمْزَة"), ENTREE))
+        self.assertIn("formule_honorifique", M.drapeaux(ligne("salla", "صلى الله عليه وسلم"), ENTREE))
+        self.assertNotIn("formule_honorifique", M.drapeaux(ligne("Muhammad", "مُحَمَّد"), ENTREE))
+
+
 class Desaccord(unittest.TestCase):
     def bloc(self, second):
         return {"orthographes": ["Karim"], "arabe": "كَرِيم", "genre": "MASCULIN", "lecture_2": {"modele": "x", "arabe": second}}

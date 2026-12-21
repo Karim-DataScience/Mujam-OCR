@@ -18,3 +18,6 @@ venv/
 /GUIDE_GIT_PERSO.md
 
 fusion/
+analyse/*
+!analyse/stats_pages.json
+corrections.csv

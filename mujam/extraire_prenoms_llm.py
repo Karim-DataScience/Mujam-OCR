@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.1"
+VERSION = "5.12.2"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -2070,6 +2070,8 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
             f.append("arabe_non_arabe")
         if not re.search(f"[{HARAKAT}]", ar):
             f.append("arabe_sans_voyelles")
+    if ar and re.sub(f"[{HARAKAT}\u0640]", "", ar) in FORMULES_HONORIFIQUES:
+        f.append("formule_honorifique")                     # « salla Allahu ʿalayhi wa sallam » lu comme un prénom
     l2 = (b or {}).get("lecture_2") or {}
     if ar and l2.get("arabe") and not valide:
         from mujam import schema_sortie as SS
@@ -2097,8 +2099,8 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
     mixte = bool(re.search(r"\(mixte\)|selon l.usage", d[:120], re.I))        # prénoms mixtes : listés dans les deux genres, ة finale normale
     if not row["genre"] and GENRE_ATTENDU:
         f.append("genre_a_verifier")                       # genre absent
-    elif row["genre"] == "MASCULIN" and not mixte and re.sub(f"[{HARAKAT}]+$", "", ar).endswith("ة"):
-        f.append("masculin_en_ta_marbuta")                 # souvent juste (Hamza, Talha, Usama…) : un profil peut le rendre informatif
+    elif row["genre"] == "MASCULIN" and not mixte and len(ar.split()) == 1 and re.sub(f"[{HARAKAT}]+$", "", ar).endswith("ة"):
+        f.append("masculin_en_ta_marbuta")                 # prénom simple seulement : « Saahib ul Fadeelah » (nom composé) est masculin sans l'être par sa fin
     if e["partiel"]:
         f.append("page_partielle")
     return f
@@ -3455,7 +3457,7 @@ def mesurer_corrections_cli(sortie: str, fichier: str) -> int:
         mesure = MR.comparer_au_cache(pages, lignes, nettoyer_arabe)
         chemin = os.path.join(sortie, "mesure_revue.csv")
         with open(chemin, "w", encoding="utf-8-sig", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=["id", "verdict", "avant", "humain", "cer_lettres", "cer_complet"], delimiter=";", extrasaction="ignore")
+            w = csv.DictWriter(f, fieldnames=["id", "nom", "verdict", "avant", "humain", "cer_lettres", "cer_complet"], delimiter=";", extrasaction="ignore")
             w.writeheader()
             w.writerows(mesure["detail"])
         mesure["fichier"] = chemin
@@ -3700,6 +3702,7 @@ def completer_pages(cfg: Config) -> list[int]:
 # ============================================================================
 
 PROFIL_HISTORIQUE = "geoffroy_livre_des_prenoms_arabes"
+FORMULES_HONORIFIQUES = frozenset({"صلى الله عليه وسلم", "عليه السلام", "عليها السلام", "رضي الله عنه", "رضي الله عنها", "رحمه الله", "عز وجل", "سبحانه وتعالى"})
 GENRE_ATTENDU = True            # le document imprime le genre (profil : "genre_attendu": false quand il ne le donne jamais)
 PROFIL_COURANT: dict | None = None   # profil appliqué (schéma de sortie v2 : source et colonnes propres au document) ; None = Livre des prénoms arabes
 ARABE_ATTENDU = True            # le document donne l'écriture arabe de chaque nom (profil : "arabe_attendu": false pour le désactiver)

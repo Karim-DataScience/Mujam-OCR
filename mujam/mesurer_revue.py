@@ -109,7 +109,7 @@ def comparer_au_cache(pages: dict, lignes: list[dict], nettoyer=lambda s: s) -> 
             v = "absent"
         else:
             v = "lettres"
-        detail.append({"id": ident, "avant": avant, "humain": humain, "verdict": v,
+        detail.append({"id": ident, "nom": " / ".join(b.get("orthographes") or []), "avant": avant, "humain": humain, "verdict": v,
                        "cer_lettres": round(cer(_nu(avant), _nu(humain)), 3), "cer_complet": round(cer(avant, humain), 3)})
     comptes: dict[str, int] = {}
     for x in detail:
@@ -142,5 +142,7 @@ def rapport(audit: dict, mesure: dict | None) -> str:
         L.append(f"  lecture exacte : {mesure['taux_juste']:.1%} ; lettres justes : {mesure['taux_lettres_justes']:.1%} ; CER moyen des lettres : {mesure['cer_moyen_lettres']:.1%}")
     if mesure["inconnus"]:
         L.append(f"  {len(mesure['inconnus'])} identifiant(s) absent(s) du cache : {', '.join(mesure['inconnus'][:10])}")
+    if mesure["mesures"] >= 10 and mesure["comptes"].get("lettres", 0) / mesure["mesures"] > 0.5:
+        L.append("ALERTE : plus de la moitié des mots ont des LETTRES différentes : les identifiants (pPAGE-eENTREE-bBLOC) ne désignent peut-être plus les mêmes mots (cache refait). Compare la colonne « nom » de mesure_revue.csv aux prénoms de ta feuille avant de conclure.")
     L.append("ATTENTION : ces mots ont été SIGNALÉS par les contrôles avant d'être relus ; ce taux n'est donc PAS le taux d'erreur global du modèle (voir le benchmark : CER 2,2 %).")
     return "\n".join(L)
