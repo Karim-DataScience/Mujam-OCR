@@ -12,6 +12,7 @@ import unicodedata
 
 from mujam import revue_manuelle as RM
 from mujam import schema_sortie as SS
+from mujam import verif_arabe as VA
 
 HARAKAT = "\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0670"
 VOYELLES_BREVES = "\u064e\u064f\u0650\u0652"            # fatha, damma, kasra, sukun (pas la shadda)
@@ -78,6 +79,34 @@ def _journal(entree: dict, bloc: int, champ: str) -> list[dict]:
     return [x for x in entree.get("corrections_manuelles", []) if x.get("bloc") == bloc and x.get("champ") == champ]
 
 
+def _norm(s: str) -> str:
+    """Forme comparée : celle de l'EXPORT (damma / kasra finales et tanwin retirés), marques dans l'ordre canonique, lam-alif-fatha ramené à lam-fatha-alif."""
+    s = unicodedata.normalize("NFC", VA.normaliser_arabe_export(s))
+    return re.sub("\u0644\u0627\u064e", "\u0644\u064e\u0627", s)
+
+
+def _marques(s: str) -> list[tuple[str, set[str]]]:
+    out: list[tuple[str, set[str]]] = []
+    for c in s:
+        if re.match(f"[{HARAKAT}]", c) and out:
+            out[-1][1].add(c)
+        elif not re.match(f"[{HARAKAT}]", c):
+            out.append((c, set()))
+    return out
+
+
+def classer(lu: str, humain: str) -> str:
+    """identique | saisie_incomplete (toutes les marques de l'humain sont dans la lecture : sa saisie est probablement partielle)
+    | voyelles_differentes | orthographe (même squelette, hamza ou ى/ي différents) | lettres."""
+    a, h = _norm(lu), _norm(humain)
+    if a == h:
+        return "identique"
+    ma, mh = _marques(a), _marques(h)
+    if [x for x, _ in ma] == [x for x, _ in mh]:
+        return "saisie_incomplete" if all(m2 <= m1 for (_, m1), (_, m2) in zip(ma, mh, strict=True)) else "voyelles_differentes"
+    return "orthographe" if SS.cle_arabe(a) == SS.cle_arabe(h) else "lettres"
+
+
 def comparer_au_cache(pages: dict, lignes: list[dict], nettoyer=lambda s: s) -> dict:
     """pages = {numéro PDF : contenu du cache}. Une ligne = un mot ; retourne les statistiques et le détail."""
     detail, inconnus = [], []
@@ -93,31 +122,27 @@ def comparer_au_cache(pages: dict, lignes: list[dict], nettoyer=lambda s: s) -> 
             continue
         e = d["entrees"][i]
         b = e["prenoms"][j]
+        nom = " / ".join(b.get("orthographes") or [])
         humain = (L.get("arabe_corrige") or "").strip()
         if not humain:
             if (L.get("valide") or "").strip().lower() in RM.OUI:
-                detail.append({"id": ident, "avant": b.get("arabe", ""), "humain": b.get("arabe", ""), "verdict": "juste_valide"})
+                detail.append({"id": ident, "nom": nom, "avant": b.get("arabe", ""), "humain": b.get("arabe", ""), "verdict": "juste_valide"})
             continue
         jr = _journal(e, j + 1, "arabe")
         avant = jr[0]["avant"] if jr else b.get("arabe", "")
         humain = nettoyer(humain)                         # même nettoyage que --appliquer-corrections
-        if avant == humain:
-            v = "juste_identique"
-        elif SS.cle_arabe(avant) == SS.cle_arabe(humain):
-            v = "voyelles_seules"
-        elif not avant:
-            v = "absent"
-        else:
-            v = "lettres"
-        detail.append({"id": ident, "nom": " / ".join(b.get("orthographes") or []), "avant": avant, "humain": humain, "verdict": v,
+        v = classer(avant, humain) if avant else "absent"
+        detail.append({"id": ident, "nom": nom, "avant": avant, "humain": humain, "verdict": v,
                        "cer_lettres": round(cer(_nu(avant), _nu(humain)), 3), "cer_complet": round(cer(avant, humain), 3)})
     comptes: dict[str, int] = {}
     for x in detail:
         comptes[x["verdict"]] = comptes.get(x["verdict"], 0) + 1
     n = len(detail)
-    juste = comptes.get("juste_valide", 0) + comptes.get("juste_identique", 0)
-    return {"mesures": n, "comptes": comptes, "justes": juste, "taux_juste": round(juste / n, 3) if n else None,
-            "taux_lettres_justes": round((juste + comptes.get("voyelles_seules", 0)) / n, 3) if n else None,
+    exact = comptes.get("juste_valide", 0) + comptes.get("identique", 0)
+    sans_contradiction = exact + comptes.get("saisie_incomplete", 0)
+    return {"mesures": n, "comptes": comptes, "justes": exact, "taux_juste": round(exact / n, 3) if n else None,
+            "taux_sans_contradiction": round(sans_contradiction / n, 3) if n else None,
+            "taux_lettres_justes": round((sans_contradiction + comptes.get("voyelles_differentes", 0) + comptes.get("orthographe", 0)) / n, 3) if n else None,
             "cer_moyen_lettres": round(sum(x.get("cer_lettres", 0) for x in detail) / n, 3) if n else None,
             "inconnus": inconnus, "detail": detail}
 
@@ -132,14 +157,17 @@ def rapport(audit: dict, mesure: dict | None) -> str:
     if mesure is None:
         L.append("MESURE : pas de cache donné (--sortie) : la comparaison avec la lecture du modèle n'est pas faite.")
         return "\n".join(L)
-    L.append(f"MESURE sur {mesure['mesures']} mot(s) vérifié(s) par l'humain (cache : lecture d'avant correction) :")
-    lib = {"juste_valide": "lecture juste (validée telle quelle)", "juste_identique": "lecture juste (identique à la saisie)",
-           "voyelles_seules": "mêmes lettres, voyelles différentes", "lettres": "lettres différentes", "absent": "arabe absent du cache"}
-    for k in ("juste_valide", "juste_identique", "voyelles_seules", "lettres", "absent"):
+    L.append(f"MESURE sur {mesure['mesures']} mot(s) vérifié(s) par l'humain (lecture comparée sous sa forme EXPORTÉE) :")
+    lib = {"juste_valide": "lecture juste (validée telle quelle)", "identique": "identique à la saisie",
+           "saisie_incomplete": "toutes les marques de ta saisie sont dans la lecture, qui en a PLUS (saisie probablement partielle : pas une erreur du modèle)",
+           "voyelles_differentes": "mêmes lettres, voyelles en désaccord", "orthographe": "même squelette, hamza ou ى/ي différent",
+           "lettres": "lettres différentes", "absent": "arabe absent du cache"}
+    for k in ("juste_valide", "identique", "saisie_incomplete", "voyelles_differentes", "orthographe", "lettres", "absent"):
         if mesure["comptes"].get(k):
             L.append(f"  {lib[k]} : {mesure['comptes'][k]}")
     if mesure["mesures"]:
-        L.append(f"  lecture exacte : {mesure['taux_juste']:.1%} ; lettres justes : {mesure['taux_lettres_justes']:.1%} ; CER moyen des lettres : {mesure['cer_moyen_lettres']:.1%}")
+        L.append(f"  exacts : {mesure['taux_juste']:.1%} (borne basse) ; sans contradiction avec ta saisie : {mesure['taux_sans_contradiction']:.1%} (borne haute) ; "
+                 f"squelette consonantique juste : {mesure['taux_lettres_justes']:.1%} ; CER moyen des lettres : {mesure['cer_moyen_lettres']:.1%}")
     if mesure["inconnus"]:
         L.append(f"  {len(mesure['inconnus'])} identifiant(s) absent(s) du cache : {', '.join(mesure['inconnus'][:10])}")
     if mesure["mesures"] >= 10 and mesure["comptes"].get("lettres", 0) / mesure["mesures"] > 0.5:
