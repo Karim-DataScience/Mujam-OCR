@@ -1,6 +1,10 @@
-# REPRISE — état du projet au 24 déc. 2026 (code v5.12.6)
+# REPRISE — état du projet au 24 déc. 2026 (code v5.12.7)
 
 > Version COURTE. Tout le détail (état par livre, historique, mesures, conventions, feuille de route complète, commandes, pièges, règles de travail, prompt à coller) est dans **`docs/HANDOFF_2026-12-23.md`** : à lire en premier. Audit : `docs/audits/AUDIT_2026-12-19.md`. Anciens textes : `docs/historique/`.
+
+## v5.12.7 (24 déc.)
+
+Geoffroy extrait en entier avec gemma : 3 188 lignes, 1 page en échec (258, JSON mal fermé) corrigée dans le code. À faire : relancer la page, puis double lecture du livre.
 
 ## v5.12.6 (24 déc.)
 

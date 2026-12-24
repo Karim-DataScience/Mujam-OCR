@@ -23,6 +23,17 @@ class TestReparation(unittest.TestCase):
         self.assertEqual(obj["entrees"][0]["prenoms"], [{"genre": "FEMININ", "orthographes": ["Adila"], "arabe": "عديلة"}])
         self.assertEqual(obj["entrees"][2]["description"], "pl. of Hulm حلم, dream")
 
+    def test_crochet_et_accolade_intervertis(self):
+        # forme RÉELLE de brut/p258_essai1.txt (Geoffroy, identique aux 3 essais), raccourcie
+        casse = ('```json\n{"entrees":[{"prenoms":[{"genre":"MASCULIN","orthographes":["Sarra"],"arabe":""},\n'
+                 '{"genre":"FEMININ","orthographes":["Sarra"],"arabe":"سَرَّاء"\n        ]\n      },\n      "description":"meme sens"},'
+                 '{"prenoms":[{"genre":"FEMININ","orthographes":["Masarra"],"arabe":"مَسْرَة"\n        ]\n      ],\n      "description":"idem"},'
+                 '{"prenoms":[{"genre":"MASCULIN","orthographes":["Masrour"],"arabe":"مَسْرُور"}],"description":"joyeux"}]}\n```')
+        obj, avert, partiel = page(casse)
+        self.assertEqual((avert, partiel), ([], False))
+        self.assertEqual([len(e["prenoms"]) for e in obj["entrees"]], [2, 1, 1])
+        self.assertEqual(obj["entrees"][0]["description"], "meme sens")
+
     def test_json_valide_inchange(self):
         ok = {"entrees": [{"prenoms": [{"genre": "MASCULIN", "orthographes": ["Ahmad"], "arabe": "أحمد"}], "description": "most praised"}]}
         self.assertEqual(page(json.dumps(ok, ensure_ascii=False))[0], ok)

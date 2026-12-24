@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.6"
+VERSION = "5.12.7"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -1217,7 +1217,9 @@ def meilleur_json(texte: str):
     # 3e passe : l'objet d'un prénom coupé en deux, `{"genre":…,"orthographes":[…]},{""arabe":"…"}` (guillemet doublé, observé sur Abdur Rahman p92 et p132, identique
     # aux 3 essais) : un objet qui COMMENCE par la clé « arabe » n'existe pas dans le schéma, on le recolle à l'objet précédent
     recolle = re.sub(r'\]\s*\}\s*,\s*\{\s*"{1,2}(arabe)"\s*:', r'],"\1":', sans_virgules)
-    for essai in (texte, sans_virgules, recolle):                       # 2e passe : virgules finales tolérées
+    # 4e passe : après l'arabe, `]},` ou `]],` au lieu de `}],` devant "description" (les deux formes vues sur Geoffroy p258, aux 3 essais)
+    inverse = re.sub(r'("arabe"\s*:\s*"[^"]*"\s*)\](\s*)[}\]](\s*,\s*"description")', r'\1}\2]\3', sans_virgules)
+    for essai in (texte, sans_virgules, recolle, inverse):              # 2e passe : virgules finales tolérées
         a_cle = bool(re.search(r'"(?:entrees|entries|entrées)"', essai))
         trouve = [o for o in _objets_json(essai) if _ressemble_a_page(o, a_cle)]
         if trouve:
