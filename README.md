@@ -106,6 +106,7 @@ Les dossiers `sortie_*`, `analyse/`, `fusion/`, `comparaison/` et les PDF resten
 
 ## 9. Documentation
 
-- `REPRISE.md` : état, feuille de route, règles de travail, prompt de reprise.
+- `docs/HANDOFF_2026-12-23.md` : passation complète (état par livre, historique, feuille de route, commandes, pièges, règles de travail).
+- `REPRISE.md` : version courte de l'état et prompt de reprise.
 - `docs/versions/` : une note par version ; `docs/audits/` : audits ; `docs/SCHEMA_ENTREES.md` ; `docs/DEVOPS_MLOPS.md`.
 - `docs/historique/` : ancien README (v4 à v5.11, avec les procédures détaillées par version) et journal des discussions.

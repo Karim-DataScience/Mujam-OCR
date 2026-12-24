@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.3"
+VERSION = "5.12.5"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)

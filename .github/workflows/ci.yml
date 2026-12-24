@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -49,8 +49,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
           cache: pip
@@ -64,7 +64,7 @@ jobs:
           python -m unittest
           tests.test_schema_sortie tests.test_profils tests.test_revue_manuelle tests.test_comparer_modeles tests.test_francais
           tests.test_profil_choix tests.test_benchmark_arabe tests.test_passe_arabe tests.test_verif_anglais
-          tests.test_pdf_introuvable tests.test_controle_pdf tests.test_json_repare tests.test_analyse_pdf tests.test_devops tests.test_v5110 tests.test_mesurer_revue
+          tests.test_pdf_introuvable tests.test_controle_pdf tests.test_json_repare tests.test_analyse_pdf tests.test_devops tests.test_v5110 tests.test_mesurer_revue tests.test_mesurer_double
       - name: Tests du moteur
         run: python -m tests.test_extraire_prenoms_llm
       - name: Tests de l'interface
@@ -76,8 +76,8 @@ jobs:
     timeout-minutes: 10
     continue-on-error: true       # signale les vulnérabilités connues sans bloquer le développement
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install pip-audit
@@ -89,6 +89,6 @@ jobs:
     timeout-minutes: 20
     continue-on-error: true       # écrit sans pouvoir être testé hors GitHub : à passer en bloquant une fois vert
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t mujam-ocr:ci .
       - run: docker run --rm --entrypoint python mujam-ocr:ci -m unittest tests.test_devops tests.test_schema_sortie tests.test_profils
