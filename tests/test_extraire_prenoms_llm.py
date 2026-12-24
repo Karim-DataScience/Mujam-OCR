@@ -907,16 +907,20 @@ class TestConfig(unittest.TestCase):
         self.assertIn("usage:", o.getvalue())
 
     def test_lancement_automatique_de_la_tui_sans_argument(self):
+        # --config isolé et construire_cfg simulé : sinon, avec les PDF à la racine et LM Studio allumé, ce test lance une VRAIE extraction.
+        isole = ["--config", self.chemin]
         with mock.patch.object(X, "_terminal_interactif", return_value=True), \
-                mock.patch.object(X, "lancer_tui", return_value=0) as lt:
+                mock.patch.object(X, "lancer_tui", return_value=0) as lt, \
+                mock.patch.object(X, "construire_cfg", side_effect=SystemExit(2)) as cc:
             self.assertEqual(X.main([]), 0)
             lt.assert_called_once()
             lt.reset_mock()
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
-                    X.main(["--cli", "--sortie", self.tmp])           # --cli : pas de TUI, donc erreur d'usage (pas de PDF)
+                    X.main(["--cli", "--sortie", self.tmp] + isole)     # --cli : pas de TUI, on passe à la ligne de commande
+            cc.assert_called_once()
             lt.assert_not_called()
-            self.assertEqual(X.main(["--tui"]), 0)
+            self.assertEqual(X.main(["--tui"] + isole), 0)
 
 
 class TestRapport(unittest.TestCase):

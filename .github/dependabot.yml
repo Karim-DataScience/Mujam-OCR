@@ -7,6 +7,10 @@ updates:
     open-pull-requests-limit: 5
     # requirements.txt fixe des MINIMUMS (>=) : sans ceci Dependabot relève le minimum à chaque sortie, ce qui oblige à mettre à jour sans raison
     versioning-strategy: increase-if-necessary
+    ignore:
+      # Pillow 13 casse streamlit, gradio et docling dans le même environnement
+      - dependency-name: "pillow"
+        versions: [">=13"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -1,6 +1,10 @@
-# REPRISE — état du projet au 23 déc. 2026 (code v5.12.5)
+# REPRISE — état du projet au 24 déc. 2026 (code v5.12.6)
 
 > Version COURTE. Tout le détail (état par livre, historique, mesures, conventions, feuille de route complète, commandes, pièges, règles de travail, prompt à coller) est dans **`docs/HANDOFF_2026-12-23.md`** : à lire en premier. Audit : `docs/audits/AUDIT_2026-12-19.md`. Anciens textes : `docs/historique/`.
+
+## v5.12.6 (24 déc.)
+
+Double lecture réelle faite : 10 erreurs de lettres sur 11 signalées, 16 fausses alertes, 12 mots non lus. Test qui lançait une vraie extraction corrigé ; minimum Pillow revenu à 10.1.
 
 ## v5.12.5 (23 déc.)
 
