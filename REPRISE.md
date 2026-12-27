@@ -1,6 +1,10 @@
-# REPRISE — état du projet au 24 déc. 2026 (code v5.12.7)
+# REPRISE — état du projet au 27 déc. 2026 (code v5.12.8)
 
 > Version COURTE. Tout le détail (état par livre, historique, mesures, conventions, feuille de route complète, commandes, pièges, règles de travail, prompt à coller) est dans **`docs/HANDOFF_2026-12-23.md`** : à lire en premier. Audit : `docs/audits/AUDIT_2026-12-19.md`. Anciens textes : `docs/historique/`.
+
+## v5.12.8 (27 déc.)
+
+Usmani extrait en entier (1 601 lignes, p. 125 et 139 partielles) ; drapeau écrit à la place de la description réparé. À faire : `--pages 125,139 --refaire`, puis relancer la commande complète.
 
 ## v5.12.7 (24 déc.)
 

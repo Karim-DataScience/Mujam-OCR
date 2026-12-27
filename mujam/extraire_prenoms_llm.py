@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.7"
+VERSION = "5.12.8"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -1219,7 +1219,9 @@ def meilleur_json(texte: str):
     recolle = re.sub(r'\]\s*\}\s*,\s*\{\s*"{1,2}(arabe)"\s*:', r'],"\1":', sans_virgules)
     # 4e passe : après l'arabe, `]},` ou `]],` au lieu de `}],` devant "description" (les deux formes vues sur Geoffroy p258, aux 3 essais)
     inverse = re.sub(r'("arabe"\s*:\s*"[^"]*"\s*)\](\s*)[}\]](\s*,\s*"description")', r'\1}\2]\3', sans_virgules)
-    for essai in (texte, sans_virgules, recolle, inverse):              # 2e passe : virgules finales tolérées
+    # 5e passe : le drapeau écrit à la place de la valeur, `"description": "description_incomplete": true` (Usmani p125 et p139)
+    drapeau = re.sub(r'"description"(\s*):(\s*)"description_incomplete"(\s*:\s*true)', r'"description"\1:\2"", "description_incomplete"\3', inverse)
+    for essai in (texte, sans_virgules, recolle, inverse, drapeau):              # 2e passe : virgules finales tolérées
         a_cle = bool(re.search(r'"(?:entrees|entries|entrées)"', essai))
         trouve = [o for o in _objets_json(essai) if _ressemble_a_page(o, a_cle)]
         if trouve:

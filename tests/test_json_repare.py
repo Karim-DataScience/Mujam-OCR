@@ -34,6 +34,17 @@ class TestReparation(unittest.TestCase):
         self.assertEqual([len(e["prenoms"]) for e in obj["entrees"]], [2, 1, 1])
         self.assertEqual(obj["entrees"][0]["description"], "meme sens")
 
+    def test_drapeau_a_la_place_de_la_description(self):
+        # forme RÉELLE de brut/p125.txt et p139.txt (Usmani), raccourcie
+        casse = ('{"entrees":[{"prenoms":[{"genre":"MASCULIN","orthographes":["Razeen"],"arabe":"رزين"}],"description":"calm"},'
+                 '{"prenoms":[{"genre":"MASCULIN","orthographes":["Razzaaq"],"arabe":"رزاق"}],\n'
+                 '      "description": "description_incomplete": true\n    }\n  ],\n  "suite_page_precedente":""}')
+        obj, avert, partiel = page(casse)
+        self.assertEqual((avert, partiel), ([], False))
+        self.assertEqual(len(obj["entrees"]), 2)
+        self.assertEqual(obj["entrees"][1]["description"], "")
+        self.assertTrue(obj["entrees"][1]["description_incomplete"])
+
     def test_json_valide_inchange(self):
         ok = {"entrees": [{"prenoms": [{"genre": "MASCULIN", "orthographes": ["Ahmad"], "arabe": "أحمد"}], "description": "most praised"}]}
         self.assertEqual(page(json.dumps(ok, ensure_ascii=False))[0], ok)
