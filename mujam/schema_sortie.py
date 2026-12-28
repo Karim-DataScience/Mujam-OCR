@@ -639,9 +639,11 @@ def fusionner(racine: str, sortie: str | None = None) -> dict:
 _GRAPHIES_OURDOUES = str.maketrans({"ہ": "ه", "ۂ": "ه", "ھ": "ه", "ۃ": "ة", "ں": "ن"})
 
 
-def memes_lettres(a: str, b: str) -> bool:
+def memes_lettres(a: str, b: str, ta_ha: bool = False) -> bool:
     """Deux lectures ont-elles les mêmes lettres ? Comme cle_arabe, plus les graphies ourdoues ; le ہ ourdou vaut ه ou ة."""
     x, y = cle_arabe((a or "").translate(_GRAPHIES_OURDOUES)), cle_arabe((b or "").translate(_GRAPHIES_OURDOUES))
+    if ta_ha:          # livre qui imprime ه pour ة (option de profil) : seulement en fin de mot
+        x, y = re.sub(r"ة(?=\s|$)", "ه", x), re.sub(r"ة(?=\s|$)", "ه", y)
     if x == y:
         return True
     return ("ہ" in (a or "") + (b or "")) and x.replace("ة", "ه") == y.replace("ة", "ه")

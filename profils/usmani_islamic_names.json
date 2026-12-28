@@ -14,6 +14,7 @@
  },
  "decalage_page_imprimee": -1,
  "methode": "vlm",
+ "ta_marbuta_equivaut_ha": true,
  "themes": false,
  "titre": "Islamic Names (Usmani)",
  "mise_en_page": "Liste d'entrées : le nom en gras suivi de « : », puis son écriture arabe (petite), puis la signification en anglais sur la ligne suivante, souvent précédée de l'origine entre parenthèses « (Persian) ». Le titre « Male Names » ou « Female Names » (en italique, en haut de page) donne le genre de TOUTES les entrées de la page. Les pages d'introduction ne contiennent pas d'entrées.",

@@ -48,7 +48,8 @@ def classer(translit: str, arabe: str, VA, harakat: str, inclure_voyelles: bool)
     return None
 
 
-def lister_problemes(cache_pages: dict, parse_description, VA, harakat: str, inclure_voyelles: bool = False) -> list[dict]:
+def lister_problemes(cache_pages: dict, parse_description, VA, harakat: str, inclure_voyelles: bool = False,
+                     ta_ha: bool = False) -> list[dict]:
     """cache_pages : {page: contenu du cache} -> liste de problèmes (blocs déjà validés exclus), triée par page puis gravité."""
     res = []
     for page in sorted(cache_pages):
@@ -59,7 +60,7 @@ def lister_problemes(cache_pages: dict, parse_description, VA, harakat: str, inc
                     continue
                 c = classer(translit, b.get("arabe", ""), VA, harakat, inclure_voyelles)
                 l2 = (b.get("lecture_2") or {}).get("arabe", "")
-                if l2 and b.get("arabe") and not memes_lettres(l2, b["arabe"]):
+                if l2 and b.get("arabe") and not memes_lettres(l2, b["arabe"], ta_ha):
                     c = "desaccord", 7.0, f"2e lecteur : {l2}" + (f" ; {c[2]}" if c else "")
                 if c:
                     res.append({"id": identifiant(page, i, j), "page": page, "i": i, "j": j, "categorie": c[0], "cout": c[1], "indice": c[2],

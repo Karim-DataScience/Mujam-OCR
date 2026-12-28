@@ -1,6 +1,10 @@
-# REPRISE — état du projet au 28 déc. 2026 (code v5.12.9)
+# REPRISE — état du projet au 28 déc. 2026 (code v5.12.10)
 
 > Version COURTE. Tout le détail (état par livre, historique, mesures, conventions, feuille de route complète, commandes, pièges, règles de travail, prompt à coller) est dans **`docs/HANDOFF_2026-12-23.md`** : à lire en premier. Audit : `docs/audits/AUDIT_2026-12-19.md`. Anciens textes : `docs/historique/`.
+
+## v5.12.10 (28 déc.)
+
+Usmani : ة et ه finals comptés comme identiques entre les deux lecteurs (option de profil `ta_marbuta_equivaut_ha`). Simulation : 15 des 25 pages écartées repassent ; les 10 autres gardent des désaccords de lettres réels.
 
 ## v5.12.9 (28 déc.)
 

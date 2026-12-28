@@ -13,6 +13,12 @@ class MemesLettres(unittest.TestCase):
         for a, b in (("حبیب", "خبيب"), ("اصعب", "أشعب"), ("ناصرة", "ناصره"), ("رسیم", "رسم")):
             self.assertFalse(memes_lettres(a, b), (a, b))
 
+    def test_ta_marbuta_seulement_si_demande(self):
+        # Usmani p212 : gemma écrit ه, olmocr ة
+        self.assertFalse(memes_lettres("ناشطه", "ناشطة"))
+        self.assertTrue(memes_lettres("ناشطه", "ناشطة", True))
+        self.assertFalse(memes_lettres("ناصره", "ناشرة", True))      # vraie différence (ص / ش) gardée
+
 
 if __name__ == "__main__":
     unittest.main()

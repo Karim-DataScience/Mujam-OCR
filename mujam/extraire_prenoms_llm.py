@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.9"
+VERSION = "5.12.10"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -2079,7 +2079,7 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
     l2 = (b or {}).get("lecture_2") or {}
     if ar and l2.get("arabe") and not valide:
         from mujam import schema_sortie as SS
-        if not SS.memes_lettres(ar, l2["arabe"]):
+        if not SS.memes_lettres(ar, l2["arabe"], TA_HA):
             f.append("arabe_desaccord_lecteurs")
     if ar and VA is not None and translit_de(row) and not valide:
         ko, indice = VA.incoherent(translit_de(row), ar)
@@ -3200,7 +3200,7 @@ def double_lecture(cfg: Config) -> dict:
             v = nettoyer_arabe(v)
             if SS.cle_arabe(v) and not re.search(r"[A-Za-z0-9]", v):
                 lus[k] = v
-        compares = [(k, SS.memes_lettres(blocs[k - 1][2]["arabe"], lus[k])) for k in cibles if k in lus]
+        compares = [(k, SS.memes_lettres(blocs[k - 1][2]["arabe"], lus[k], TA_HA)) for k in cibles if k in lus]
         stats["pages"] += 1
         stats["blocs"] += len(cibles)
         stats["non_lus"] += len(cibles) - len(compares)
@@ -3344,7 +3344,7 @@ def exporter_problemes(cfg: Config, inclure_voyelles: bool = False, desaccords_s
         d, _ = lire_cache(cfg, p, 1, tolerer=True)
         if d and d.get("entrees") and not d.get("blanche") and not (d.get("methode") == "local" and d.get("raison") != "rescue"):
             pages[p] = d
-    problemes = RM.lister_problemes(pages, parse_description, VA, HARAKAT, inclure_voyelles)
+    problemes = RM.lister_problemes(pages, parse_description, VA, HARAKAT, inclure_voyelles, TA_HA)
     if desaccords_seulement:
         problemes = [pb for pb in problemes if pb["categorie"] == "desaccord"]
     dossier = os.path.join(cfg.sortie, "problemes")
@@ -3712,6 +3712,7 @@ PROFIL_HISTORIQUE = "geoffroy_livre_des_prenoms_arabes"
 FORMULES_HONORIFIQUES = frozenset({"صلى الله عليه وسلم", "عليه السلام", "عليها السلام", "رضي الله عنه", "رضي الله عنها", "رحمه الله", "عز وجل", "سبحانه وتعالى"})
 GENRE_ATTENDU = True            # le document imprime le genre (profil : "genre_attendu": false quand il ne le donne jamais)
 PROFIL_COURANT: dict | None = None   # profil appliqué (schéma de sortie v2 : source et colonnes propres au document) ; None = Livre des prénoms arabes
+TA_HA = False                   # profil "ta_marbuta_equivaut_ha": true : ة et ه finals valent pareil entre les deux lecteurs
 ARABE_ATTENDU = True            # le document donne l'écriture arabe de chaque nom (profil : "arabe_attendu": false pour le désactiver)
 
 
@@ -3726,9 +3727,10 @@ def appliquer_profil(profil: dict, a, args: list[str]) -> None:
     """Applique un profil (profils/*.json) : décalage de pagination, thèmes, exemple du prompt, et, SI L'UTILISATEUR NE LES A PAS DONNÉS, pages, méthode et dossier de sortie.
     Le prompt du profil est posé par main() après construire_cfg (cfg.prompt)."""
     from mujam import profils as PR
-    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, GENRE_ATTENDU, PROFIL_COURANT
+    global PAGE_OFFSET, THEMES_ACTIFS, EXEMPLE_DESC, ARABE_ATTENDU, GENRE_ATTENDU, PROFIL_COURANT, TA_HA
     reinitialiser_profil()
     PROFIL_COURANT = profil
+    TA_HA = bool(profil.get("ta_marbuta_equivaut_ha", False))
     ARABE_ATTENDU = bool(profil.get("arabe_attendu", True))                                     # sinon un profil sans « exemple » hériterait de celui d'avant (TUI : on change de document sans relancer)
     GENRE_ATTENDU = bool(profil.get("genre_attendu", True))
     PAGE_OFFSET = int(profil.get("decalage_page_imprimee", PAGE_OFFSET))
