@@ -634,3 +634,14 @@ def fusionner(racine: str, sortie: str | None = None) -> dict:
         pass
     ch["resume"] = {"documents": sources, "lignes": len(toutes), "cles": len(idx), "par_document": {m["source"]: n for _, m, n in metas}}
     return ch
+
+
+_GRAPHIES_OURDOUES = str.maketrans({"ہ": "ه", "ۂ": "ه", "ھ": "ه", "ۃ": "ة", "ں": "ن"})
+
+
+def memes_lettres(a: str, b: str) -> bool:
+    """Deux lectures ont-elles les mêmes lettres ? Comme cle_arabe, plus les graphies ourdoues ; le ہ ourdou vaut ه ou ة."""
+    x, y = cle_arabe((a or "").translate(_GRAPHIES_OURDOUES)), cle_arabe((b or "").translate(_GRAPHIES_OURDOUES))
+    if x == y:
+        return True
+    return ("ہ" in (a or "") + (b or "")) and x.replace("ة", "ه") == y.replace("ة", "ه")

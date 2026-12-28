@@ -41,7 +41,7 @@ def croiser(lignes: list, blocs: dict) -> dict:
         if not lu:
             r["non_lus"] += 1
             continue
-        signale = SS.cle_arabe(lu) != SS.cle_arabe(bloc["arabe"])
+        signale = not SS.memes_lettres(lu, bloc["arabe"])
         if ligne["verdict"] == "lettres":
             r["erreurs_signalees" if signale else "erreurs_manquees"].append(ligne["id"])
         elif signale:

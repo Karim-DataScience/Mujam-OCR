@@ -1,6 +1,10 @@
-# REPRISE — état du projet au 27 déc. 2026 (code v5.12.8)
+# REPRISE — état du projet au 28 déc. 2026 (code v5.12.9)
 
 > Version COURTE. Tout le détail (état par livre, historique, mesures, conventions, feuille de route complète, commandes, pièges, règles de travail, prompt à coller) est dans **`docs/HANDOFF_2026-12-23.md`** : à lire en premier. Audit : `docs/audits/AUDIT_2026-12-19.md`. Anciens textes : `docs/historique/`.
+
+## v5.12.9 (28 déc.)
+
+Double lecture Usmani : graphies ourdoues comptées à tort comme désaccords (corrigé) ; 40 pages écartées, cause inconnue : les réponses du 2e lecteur sont maintenant conservées dans `cache/brut/*_double.txt`.
 
 ## v5.12.8 (27 déc.)
 

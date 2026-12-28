@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.8"
+VERSION = "5.12.9"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -2079,7 +2079,7 @@ def drapeaux(row: dict, e: dict, b: dict | None = None) -> list[str]:
     l2 = (b or {}).get("lecture_2") or {}
     if ar and l2.get("arabe") and not valide:
         from mujam import schema_sortie as SS
-        if SS.cle_arabe(ar) != SS.cle_arabe(l2["arabe"]):
+        if not SS.memes_lettres(ar, l2["arabe"]):
             f.append("arabe_desaccord_lecteurs")
     if ar and VA is not None and translit_de(row) and not valide:
         ko, indice = VA.incoherent(translit_de(row), ar)
@@ -3191,13 +3191,16 @@ def double_lecture(cfg: Config) -> dict:
             raise Interrompu()
         _garde_silence(etat, rep, ident)
         _journaliser_essai(ident + "-double-lecture", 1, False, 0.1, 0.8, etat, rep, png)
+        # réponse brute conservée, y compris quand la page est écartée : sinon on ne peut pas savoir pourquoi
+        os.makedirs(os.path.join(cfg.sortie, "cache", "brut"), exist_ok=True)
+        ecrire_atomique(os.path.join(cfg.sortie, "cache", "brut", ident + "_double.txt"), rep["content"])
         stats["requetes"] += 1
         lus = {}
         for k, v in lignes_numerotees(rep["content"]).items():
             v = nettoyer_arabe(v)
             if SS.cle_arabe(v) and not re.search(r"[A-Za-z0-9]", v):
                 lus[k] = v
-        compares = [(k, SS.cle_arabe(blocs[k - 1][2]["arabe"]) == SS.cle_arabe(lus[k])) for k in cibles if k in lus]
+        compares = [(k, SS.memes_lettres(blocs[k - 1][2]["arabe"], lus[k])) for k in cibles if k in lus]
         stats["pages"] += 1
         stats["blocs"] += len(cibles)
         stats["non_lus"] += len(cibles) - len(compares)
