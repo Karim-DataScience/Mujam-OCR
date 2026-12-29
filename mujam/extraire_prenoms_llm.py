@@ -59,7 +59,7 @@ from PIL import Image
 
 from mujam.chemins import RACINE
 
-VERSION = "5.12.10"
+VERSION = "5.12.11"
 T0 = time.time()
 
 MUET = False            # True : rien sur la console (interface plein écran)
@@ -3366,11 +3366,25 @@ def exporter_problemes(cfg: Config, inclure_voyelles: bool = False, desaccords_s
             gris = net.convert("L")
             if not _page_alignee(lec, pages[p]["entrees"]):
                 lec = None
+        mots, vus = None, collections.Counter()
         for pb in liste:
             pb["_b64_arabe"] = pb["_b64_tete"] = ""
             pb["image_arabe"] = pb["image_tete"] = ""
-            if lec is None:
-                sans_image += 1
+            if lec is None:                     # mise en page non reconnue : on cherche la ligne par le nom latin
+                boite = None
+                if ok:
+                    if mots is None:
+                        mots = _mots_de_la_page(gris, cfg.tess_lang)
+                    nom = pb["prenom_fr"]
+                    boite = RM.ligne_du_nom(mots, nom, vus[nom], gris.width)
+                    vus[nom] += 1
+                if boite is None:
+                    sans_image += 1
+                    continue
+                png = RM._png(gris.crop((boite[0], boite[1], boite[2], min(boite[3], gris.height))), 110)
+                pb["image_arabe"] = f"images/{pb['id']}_ar.png"
+                pb["_b64_arabe"] = RM._b64(png)
+                ecrire_atomique_octets(os.path.join(dossier, pb["image_arabe"]), png)
                 continue
             bloc = lec.entrees[pb["i"]].blocs[pb["j"]]
             if bloc.arabe:
@@ -3398,14 +3412,24 @@ def exporter_problemes(cfg: Config, inclure_voyelles: bool = False, desaccords_s
                "image_page": images_page.get(pb["page"], ""),
                "_b64_arabe": pb["_b64_arabe"], "_b64_tete": pb["_b64_tete"]} for pb in problemes]
     RM.ecrire_csv(os.path.join(dossier, "problemes.csv"), lignes)
-    ecrire_atomique(os.path.join(dossier, "problemes.html"), RM.page_html(lignes, "Revue des mots arabes"))
+    ecrire_atomique(os.path.join(dossier, "problemes.html"), RM.page_html(lignes, "Revue des mots arabes — " + os.path.basename(os.path.normpath(cfg.sortie))))   # le titre sert de clé à la saisie gardée par le navigateur
     par_cat = collections.Counter(pb["categorie"] for pb in problemes)
     log(f"REVUE : {len(problemes)} mot(s) à relire sur {len(par_page)} page(s) : " + ", ".join(f"{n} {RM.CATEGORIES[c]}" for c, n in par_cat.most_common()) + ".")
     if sans_image:
-        log(f"  {sans_image} mot(s) sans recadrage (mise en page différente du cache) : repère-les par la page du PDF.", "WARN")
+        log(f"  {sans_image} mot(s) sans recadrage (ligne non repérée) : ouvre l'image de la page depuis la carte.", "WARN")
     log(f"  Ouvre {os.path.join(dossier, 'problemes.html')} dans ton navigateur, corrige, télécharge corrections.csv, puis :")
     log("  python extraire_prenoms_llm.py --appliquer-corrections corrections.csv --sortie " + cfg.sortie)
     return os.path.join(dossier, "problemes.html")
+
+
+def _mots_de_la_page(gris, langue: str) -> dict:
+    """Mots et positions lus par Tesseract ; {} vide en cas d'échec (la revue reste utilisable sans recadrage)."""
+    try:
+        import pytesseract
+        return pytesseract.image_to_data(gris, lang=langue, output_type=pytesseract.Output.DICT)
+    except Exception as e:                                        # noqa: BLE001
+        log(f"  recherche des lignes impossible ({type(e).__name__})", "WARN")
+        return {"text": [], "left": [], "top": [], "height": []}
 
 
 def ecrire_atomique_octets(chemin: str, octets: bytes) -> None:

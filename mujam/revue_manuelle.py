@@ -14,6 +14,7 @@ import html
 import io
 import re
 import time
+import unicodedata
 
 from mujam.schema_sortie import memes_lettres
 
@@ -92,11 +93,31 @@ def ecrire_csv(chemin: str, lignes: list[dict]) -> None:
         w.writerows(lignes)
 
 
+def ligne_du_nom(mots: dict, nom: str, rang: int, largeur: int):
+    """Boîte (x0, y0, x1, y1) de la ligne dont le premier mot est `nom` (sortie de pytesseract.image_to_data).
+
+    Sert quand la mise en page du livre n'est pas reconnue (dictionnaires « Nom : عربي » sur une ligne). Seuls les mots
+    du tiers gauche comptent : un nom cité dans une définition n'est pas une tête. `rang` distingue deux têtes identiques.
+    Rend None si rien ne correspond : mieux vaut pas d'image qu'une image d'un autre mot."""
+    def cle(t):
+        return "".join(c for c in unicodedata.normalize("NFD", t or "").lower() if "a" <= c <= "z")
+    voulu = cle((nom.split() or [""])[0])
+    if len(voulu) < 2:
+        return None
+    trouves = sorted((mots["top"][i], mots["height"][i]) for i, t in enumerate(mots["text"])
+                     if mots["left"][i] < largeur / 3 and (t or "")[:1].isalpha()      # « (‘Aaqib) » est la définition
+                     and (cle(t) == voulu or cle(t.split(":")[0]) == voulu))
+    if rang >= len(trouves):
+        return None
+    haut, h = trouves[rang]
+    return (0, max(0, haut - h), int(largeur * 0.8), haut + 2 * h)
+
+
 def page_html(lignes: list[dict], titre: str) -> str:
     cartes = []
     for r in lignes:
         i = html.escape(r["id"])
-        img_a = f'<img class="ar" src="{r["_b64_arabe"]}" alt="mot arabe">' if r.get("_b64_arabe") else '<div class="aucune">recadrage indisponible (mise en page différente du cache) : voir la page {} du PDF</div>'.format(r["page_pdf"])
+        img_a = f'<img class="ar" src="{r["_b64_arabe"]}" alt="mot arabe">' if r.get("_b64_arabe") else '<div class="aucune">recadrage indisponible : voir la page {} du PDF</div>'.format(r["page_pdf"])
         if r.get("image_page") and not r.get("_b64_arabe"):
             img_a += f' <a href="{html.escape(r["image_page"])}" target="_blank">ouvrir l\'image de la page</a>'
         img_t = f'<img class="tete" src="{r["_b64_tete"]}" alt="tête">' if r.get("_b64_tete") else ""

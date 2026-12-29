@@ -1,6 +1,10 @@
-# REPRISE — état du projet au 28 déc. 2026 (code v5.12.10)
+# REPRISE — état du projet au 29 déc. 2026 (code v5.12.11)
 
 > Version COURTE. Tout le détail (état par livre, historique, mesures, conventions, feuille de route complète, commandes, pièges, règles de travail, prompt à coller) est dans **`docs/HANDOFF_2026-12-23.md`** : à lire en premier. Audit : `docs/audits/AUDIT_2026-12-19.md`. Anciens textes : `docs/historique/`.
+
+## v5.12.11 (29 déc.)
+
+Revue d’Usmani : les 382 mots n’avaient pas de recadrage (mise en page non reconnue) ; la ligne est maintenant repérée par le nom latin avec Tesseract. Essai sur une page : 8 lignes sur 9 retrouvées, la 9e laissée sans image.
 
 ## v5.12.10 (28 déc.)
 
